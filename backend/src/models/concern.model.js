@@ -1,0 +1,35 @@
+import mongoose, { Schema } from "mongoose";
+
+const concernSchema = new Schema({
+  studentId: {
+    type: Schema.Types.ObjectId,
+    ref: "Student",
+    required: true
+  },
+  complaint: {
+    type: String,
+    required: true
+  },
+  complaintDate: {
+    type: Date,
+    required: true
+  },
+  status: {
+    type: String,
+    required: true,
+    enum: ["pending", "forwarded", "resolved", "rejected"]
+  },
+  subject: {
+    type: String,
+    required: true,
+    index: true,
+    enum: ["electricity", "mess", "antiragging", "plumbing", "hygiene", "sports", "cultural", "antidrug"]
+  },
+  image: {
+    type : String
+  }
+}, {
+  timestamps: true
+});
+
+export const Concern = mongoose.model("Concern", concernSchema);
