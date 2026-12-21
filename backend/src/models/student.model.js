@@ -8,7 +8,7 @@ const studentSchema = new Schema({
     trim: true
   },
   regNumber: {
-    type: Number,
+    type: String,
     required: true,
     unique: true
   },
@@ -34,7 +34,7 @@ const studentSchema = new Schema({
     uppercase: true
   },
   academicYear: {
-    type: Number,
+    type: String,
     required: true
   },
   branch: {
@@ -44,10 +44,11 @@ const studentSchema = new Schema({
   },
   present: {
     type: Boolean,
+    default: true,
     required: true
   },
   roomNumber: {
-    type: Number,
+    type: String,
     required: true,
     index: true
   },
@@ -57,15 +58,14 @@ const studentSchema = new Schema({
   },
   referenceToken: {
     type: String,
-    required: true
   },
   contactNumber: {
-    type: Number,
+    type: String,
     required: true,
     unique: true
   },
   parentNumber: {
-    type: Number,
+    type: String,
     required: true
   },
   birthdate: Date
@@ -100,12 +100,11 @@ studentSchema.methods.validateRefershToken = function () {
   )
 }
 
-studentSchema.pre("save", async function (next) {
+studentSchema.pre("save", async function () {
 
-  if (!this.isModified("password")) return next();
+  if (!this.isModified("password")) return;
 
-  this.password = bcrypt.hash(this.password, 10);
-  next()
+  this.password = await bcrypt.hash(this.password, 10);
 
 })
 
