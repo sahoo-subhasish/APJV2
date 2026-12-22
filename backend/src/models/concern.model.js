@@ -18,12 +18,14 @@ const concernSchema = new Schema({
   status: {
     type: String,
     required: true,
+
     default : "pending",
     enum: ["pending", "forwarded", "resolved", "rejected"]
   },
   subject: {
     type: String,
     required: true,
+    lowercase : true,
     index: true,
     enum: ["electricity", "mess", "antiragging", "plumbing", "hygiene", "sports", "cultural", "antidrug"]
   },
