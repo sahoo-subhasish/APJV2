@@ -8,6 +8,10 @@ app.use(express.static("public"))
 
 //router imports
 import studentRouter from "./router/students.router.js"
+import adminRouter from "./router/admin.router.js"
+
 app.use("/api/v1/students", studentRouter)
+app.use("/api/v1/admin", adminRouter)
+
 
 export {app}

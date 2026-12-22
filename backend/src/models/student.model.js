@@ -56,7 +56,7 @@ const studentSchema = new Schema({
     type: String,
     required: true
   },
-  referenceToken: {
+  refreshToken: {
     type: String,
   },
   contactNumber: {
@@ -73,7 +73,7 @@ const studentSchema = new Schema({
   timestamps: true
 });
 
-studentSchema.methods.validateAccessToken = function () {
+studentSchema.methods.generateAccessToken = function () {
   return jwt.sign({
     _id: this._id,
     fullName: this.fullName,
@@ -89,7 +89,7 @@ studentSchema.methods.validateAccessToken = function () {
     }
   )
 }
-studentSchema.methods.validateRefershToken = function () {
+studentSchema.methods.generateRefreshToken = function () {
   return jwt.sign({
     _id: this._id,
   },
@@ -98,6 +98,10 @@ studentSchema.methods.validateRefershToken = function () {
       expiresIn: process.env.REFRESH_TOKEN_EXPIRY
     }
   )
+}
+
+studentSchema.methods.isPasswordCorrect = async function(password) {
+  return bcrypt.compare(this.password, password);
 }
 
 studentSchema.pre("save", async function () {

@@ -12,11 +12,13 @@ const concernSchema = new Schema({
   },
   complaintDate: {
     type: Date,
+    default: Date.now,
     required: true
   },
   status: {
     type: String,
     required: true,
+    default : "pending",
     enum: ["pending", "forwarded", "resolved", "rejected"]
   },
   subject: {
