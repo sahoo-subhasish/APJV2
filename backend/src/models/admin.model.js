@@ -1,7 +1,9 @@
 import mongoose, { Schema } from "mongoose";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"
 
 const adminSchema = new Schema({
-  adminName: {
+  fullName: {
     type: String,
     required: true,
     trim: true
@@ -14,7 +16,7 @@ const adminSchema = new Schema({
     type: String,
     required: true
   },
-  referenceToken: {
+  refreshToken: {
     type: String,
   },
   contactNumber: {
@@ -33,12 +35,20 @@ adminSchema.methods.generateAccessToken = function () {
     role: this.role,
     contactNumber: this.contactNumber
   },
-    process.env.ACCESS_TOKEN_SECRET,
-    {
-      expiresIn: process.env.ACCESS_TOKEN_EXPIRY
-    }
-  )
+  process.env.ACCESS_TOKEN_SECRET,
+  {
+    expiresIn: process.env.ACCESS_TOKEN_EXPIRY
+  }
+)
 }
+
+adminSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+
+  this.password = await bcrypt.hash(this.password, 10);
+
+})
+
 adminSchema.methods.generateRefreshToken = function () {
   return jwt.sign({
     _id: this._id,
@@ -51,15 +61,8 @@ adminSchema.methods.generateRefreshToken = function () {
 }
 
 adminSchema.methods.isPasswordCorrect = async function(password) {
-  return bcrypt.compare(this.password, password);
+  return bcrypt.compare(password, this.password)
 }
 
-adminSchema.pre("save", async function () {
-
-  if (!this.isModified("password")) return;
-
-  this.password = await bcrypt.hash(this.password, 10);
-
-})
 
 export const Admin = mongoose.model("Admin", adminSchema);

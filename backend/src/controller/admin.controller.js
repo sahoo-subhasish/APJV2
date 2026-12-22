@@ -2,12 +2,24 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Admin } from "../models/admin.model.js";
+import jwt from "jsonwebtoken"
+
+const generateAccessTokenAndRefreshToken = async (adminId) => {
+    const admin = await Admin.findById(adminId)
+    const accessToken = admin.generateAccessToken()
+    const refreshToken = admin.generateRefreshToken()
+
+    admin.refreshToken = refreshToken
+    await admin.save({ validateBeforeSave: false })
+
+    return { accessToken, refreshToken }
+}
 
 const adminRegister = asyncHandler(async (req, res) => {
-    const { adminName, password, contactNumber } = req.body
+    const { fullName, password, contactNumber } = req.body
 
     if (
-        [adminName, password, contactNumber].some((field) => field?.trim() === "")
+        [fullName, password, contactNumber].some((field) => field?.trim() === "")
     ) {
         throw new ApiError(400, "All fields are required")
     }
@@ -19,12 +31,12 @@ const adminRegister = asyncHandler(async (req, res) => {
     }
 
     const admin = await Admin.create({
-        adminName,
+        fullName,
         password,
         contactNumber
     })
 
-    const createdAdmin = await Admin.findById(admin._id).select("-password -referenceToken")
+    const createdAdmin = await Admin.findById(admin._id).select("-password -refreshToken")
 
     return res.status(201).json(
         new ApiResponse(200, createdAdmin, "Admin Registered Successfully")

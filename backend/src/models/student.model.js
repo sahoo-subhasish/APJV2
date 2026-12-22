@@ -1,5 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken"
 
 const studentSchema = new Schema({
   fullName: {
@@ -101,7 +102,7 @@ studentSchema.methods.generateRefreshToken = function () {
 }
 
 studentSchema.methods.isPasswordCorrect = async function(password) {
-  return bcrypt.compare(this.password, password);
+  return bcrypt.compare(password, this.password)
 }
 
 studentSchema.pre("save", async function () {
