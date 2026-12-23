@@ -2,7 +2,11 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { Student } from "../models/student.model.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import jwt from "jsonwebtoken" 
+import jwt from "jsonwebtoken"
+import { Concern } from "../models/concern.model.js";
+import { Admin } from "../models/admin.model.js";
+import mongoose from "mongoose";
+import { uplaodOnCloudinary } from "../utils/cloudinary.js";
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -24,7 +28,7 @@ const registerStudent = asyncHandler(async (req, res) => {
     const { fullName, regNumber, bed, program, academicYear, branch, roomNumber, password, contactNumber, parentNumber, birthdate } = req.body;
 
     if (
-        [fullName, regNumber, bed, program, academicYear, branch, roomNumber, password, contactNumber, parentNumber].some((field) => field?.trim() === "")
+        [fullName, regNumber, bed, program, academicYear, branch, roomNumber, password, contactNumber, parentNumber].some((field) => !field?.trim())
     ) {
         throw new ApiError(400, "All fields are required")
     }
@@ -61,7 +65,7 @@ const registerStudent = asyncHandler(async (req, res) => {
 const loginStudent = asyncHandler(async (req, res) => {
     const { regNumber, password } = req.body
 
-    if (regNumber?.trim() === "") {
+    if (!regNumber?.trim()) {
         throw new ApiError(400, "Registration Number required")
     }
 
@@ -123,4 +127,273 @@ const logoutStudent = asyncHandler(async (req, res) => {
         .json(new ApiResponse(200, {}, "User logged Out"))
 })
 
-export { registerStudent, loginStudent, logoutStudent };
+const refreshAccessToken = asyncHandler(async (req, res) => {
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body.refreshToken
+
+    if (!incomingRefreshToken) {
+        throw new ApiError(400, "Unauthorized request");
+    }
+
+    try {
+        const decodedToken = await jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET);
+        const user = await Student.findById(decodedToken?._id);
+
+        if (!user) {
+            throw new ApiError(401, "Invalid refresh token")
+        }
+
+        if (incomingRefreshToken !== user.refreshToken) {
+            throw new ApiError(401, "Expired token")
+        }
+
+        const { accessToken, refreshToken: newRefreshToken } = await generateAccessTokenAndRefreshToken(decodedToken._id)
+
+        const options = {
+            httpOnly: true,
+            secure: true
+        }
+
+        return res
+            .status(200)
+            .cookie("accessToken", accessToken, options)
+            .cookie("refreshToken", newRefreshToken, options)
+            .json(
+                new ApiResponse(
+                    200,
+                    {
+                        accessToken,
+                        refreshToken: newRefreshToken
+                    },
+                    "Access Token refreshed Successfully"
+                )
+            )
+
+
+    } catch (error) {
+        throw new ApiError(401, error?.message || "Invalid refresh token")
+    }
+
+
+})
+
+const updateStudentPassword = asyncHandler(async (req, res) => {
+    const { oldPassword, newPassword, confirmPassword } = req.body
+
+    if (
+        [oldPassword, newPassword, confirmPassword].some((field) => !field?.trim())
+    ) {
+        throw new ApiError(400, "All the fields are required");
+    }
+
+    if (!(newPassword === confirmPassword)) {
+        throw new ApiError(401, "Passwords are not same")
+    }
+
+    const student = await Student.findById(req.student?._id);
+
+    const isPasswordCorrect = await student.isPasswordCorrect(oldPassword);
+
+    if (!isPasswordCorrect) {
+        throw new ApiError(401, "Unauthorized request")
+    }
+
+    student.password = newPassword;
+    await student.save({ validateBeforeSave: false });
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "Password Updated Successfully"
+            )
+        )
+})
+
+const getCurrentStudent = asyncHandler(async (req, res) => {
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                req.student,
+                "Student fetched successfully"
+            )
+        )
+})
+
+const editStudentConcern = asyncHandler(async (req, res) => {
+    const { newConcern } = req.body;
+
+    if (!newConcern?.trim()) {
+        throw new ApiError(400, "Concern can't be empty");
+    }
+
+    if (!(req.concern.status === "pending")) {
+        throw new ApiError(400, "Only pending concerns can be edited");
+    }
+
+    if (!req.concern.studentId.equals(req.student._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    const concern = await Concern.findByIdAndUpdate(
+        req.concern._id,
+        {
+            $set: {
+                complaint: newConcern
+            }
+        },
+        {
+            new: true
+        }
+    )
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                concern,
+                "Concern Updated Successfully"
+            )
+        )
+})
+
+const updateConcernImage = asyncHandler(async (req, res) => {
+
+    if (!(req.concern.status === "pending")) {
+        throw new ApiError(400, "Only pending concerns can be edited");
+    }
+
+    if (!req.concern.studentId.equals(req.student._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    let newImageLocalPath;
+    if (req.file?.path) {
+        newImageLocalPath = req.file?.path;
+    }
+
+    if (!newImageLocalPath) {
+        throw new ApiError(400, "please attach a file")
+    }
+
+    const newImage = await uplaodOnCloudinary(newImageLocalPath);
+    if (!newImage?.url) {
+        throw new ApiError(500, "Upload Failed");
+    }
+
+    const concern = await Concern.findByIdAndUpdate(
+        req.concern._id,
+        {
+            $set: {
+                image: newImage?.url || req.concern.image
+            }
+        },
+        {
+            new: true
+        }
+    )
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                concern,
+                "Concern Image Updated Successfully"
+            )
+        )
+})
+
+const deleteConcern = asyncHandler(async (req, res) => {
+
+    if (!req.concern.studentId.equals(req.student._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    await Concern.findByIdAndDelete(req.concern._id);
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "Concern deleted Successfully"
+            )
+        )
+})
+
+const forwardConcern = asyncHandler(async (req, res) => {
+
+    const { wardenId } = req.params;
+
+    if (!mongoose.isValidObjectId(wardenId)) {
+        throw new ApiError(400, "Invalid Warden Id");
+    }
+
+    if (req.concern.
+        status !== "pending") {
+        throw new ApiError(400, "Only pending concerns can be forwarded");
+    }
+
+    if (req.student.role === "general") {
+        throw new ApiError(403, "Only the respective Committee Members can forward")
+    }
+
+    const admin = await Admin.findById(wardenId);
+
+    if (!admin) {
+        throw new ApiError(404, "Admin Not Found")
+    }
+
+    if (admin.role !== "warden") {
+        throw new ApiError(400, "Concerns can be forwarded to the wardens")
+    }
+
+    admin.concerns.push({
+        concernId: req.concern._id,
+        forwardedBy: req.student._id
+    });
+    await admin.save({ validateBeforeSave: false });
+
+    const forwardedConcern = await Concern.findByIdAndUpdate(
+        req.concern._id,
+        {
+            $set: {
+                status: "forwarded"
+            }
+        },
+        {
+            new: true
+        }
+    )
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                forwardedConcern,
+                "Concern Forwarded Successfully"
+            )
+        )
+})
+
+
+export {
+    registerStudent,
+    loginStudent,
+    logoutStudent,
+    refreshAccessToken,
+    updateStudentPassword,
+    getCurrentStudent,
+    editStudentConcern,
+    updateConcernImage,
+    deleteConcern,
+    forwardConcern
+
+};

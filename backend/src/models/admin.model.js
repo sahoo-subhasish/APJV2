@@ -1,6 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken"
+import { Student } from "./student.model.js";
 
 const adminSchema = new Schema({
   fullName: {
@@ -23,7 +24,23 @@ const adminSchema = new Schema({
     type: String,
     required: true,
     unique: true
-  }
+  },
+  concerns:
+    [
+      {
+        concernId: {
+          type: Schema.Types.ObjectId,
+          ref: "Concern",
+          required: true
+        },
+
+        forwardedBy: {
+          type: Schema.Types.ObjectId,
+          ref: "Student",
+          required: true
+        }
+      }
+    ]
 }, {
   timestamps: true
 });
@@ -35,11 +52,11 @@ adminSchema.methods.generateAccessToken = function () {
     role: this.role,
     contactNumber: this.contactNumber
   },
-  process.env.ACCESS_TOKEN_SECRET,
-  {
-    expiresIn: process.env.ACCESS_TOKEN_EXPIRY
-  }
-)
+    process.env.ACCESS_TOKEN_SECRET,
+    {
+      expiresIn: process.env.ACCESS_TOKEN_EXPIRY
+    }
+  )
 }
 
 adminSchema.pre("save", async function () {
@@ -60,7 +77,7 @@ adminSchema.methods.generateRefreshToken = function () {
   )
 }
 
-adminSchema.methods.isPasswordCorrect = async function(password) {
+adminSchema.methods.isPasswordCorrect = async function (password) {
   return bcrypt.compare(password, this.password)
 }
 

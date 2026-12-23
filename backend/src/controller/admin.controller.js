@@ -19,7 +19,7 @@ const adminRegister = asyncHandler(async (req, res) => {
     const { fullName, password, contactNumber } = req.body
 
     if (
-        [fullName, password, contactNumber].some((field) => field?.trim() === "")
+        [fullName, password, contactNumber].some((field) => !field?.trim())
     ) {
         throw new ApiError(400, "All fields are required")
     }
