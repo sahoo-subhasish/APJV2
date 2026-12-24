@@ -1,27 +1,46 @@
 import mongoose, { Schema } from "mongoose";
 
-const messSchema = new Schema({
+const mealItemSchema = new Schema(
+  {
+    taken: {
+      type: Boolean,
+      required: true,
+      default: false
+    },
+    rating: {
+      type: Number,
+      min: 1,
+      max: 5,
+      enum: [1, 2, 3, 4, 5]
+    },
+    comment: {
+      type: String,
+      trim: true
+    }
+  },
+  { _id: false }
+);
+
+const mealSchema = new Schema({
   studentId: {
     type: Schema.Types.ObjectId,
     ref: "Student",
-    required: true
+    required: true,
+    unique : true
   },
-  meal: [
+  meals: [
     {
       breakfast: {
-        type: Boolean,
-        required: true,
-        default: false
+        type: mealItemSchema,
+        default: () => ({})
       },
       lunch: {
-        type: Boolean,
-        required: true,
-        default: false
+        type: mealItemSchema,
+        default: () => ({})
       },
       dinner: {
-        type: Boolean,
-        required: true,
-        default: false
+        type: mealItemSchema,
+        default: () => ({})
       },
       date: {
         type: Date,
@@ -29,46 +48,8 @@ const messSchema = new Schema({
       }
     }
   ],
-  bill: {
-    type: Number,
-    required: true,
-    default: 0
-  },
-  ratings: {
-    type: [
-      {
-        breakfast: {
-          type: Number,
-          required: true,
-          min: 1,
-          max: 5,
-          enum: [1, 2, 3, 4, 5]
-        },
-        lunch: {
-          type: Number,
-          required: true,
-          min: 1,
-          max: 5,
-          enum: [1, 2, 3, 4, 5]
-        },
-        dinner: {
-          type: Number,
-          required: true,
-          min: 1,
-          max: 5,
-          enum: [1, 2, 3, 4, 5]
-        },
-        date: {
-          type: Date,
-          required: true
-        },
-        comment: String
-      }
-    ],
-    required: true
-  }
 }, {
   timestamps: true
 });
 
-export const Mess = mongoose.model("Mess", messSchema);
+export const Meal = mongoose.model("Meal", mealSchema);

@@ -7,6 +7,8 @@ import { Concern } from "../models/concern.model.js";
 import { Admin } from "../models/admin.model.js";
 import mongoose from "mongoose";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import { validateBeforeEdit } from "../middleware/concern.middleware.js";
+import { Meal } from "../models/mess.model.js";
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -387,27 +389,140 @@ const forwardConcern = asyncHandler(async (req, res) => {
         )
 })
 
-const markPresentOrAbsent = asyncHandler( async(req, res) => {
+const markPresentOrAbsent = asyncHandler(async (req, res) => {
 
     const student = await Student.findByIdAndUpdate(
         req.student?._id,
         {
-            $set : {
-                present : !req.student?.present 
+            $set: {
+                present: !req.student?.present
             }
         },
         {
-            new : true
+            new: true
         }
     ).select("-password -refreshToken")
 
-    return res 
+    return res
         .status(200)
         .json(
             new ApiResponse(
                 200,
                 student,
                 `Marked as ${student.present === true ? "Present" : "Absent"}`
+            )
+        )
+})
+
+const mealRating = asyncHandler(async (req, res) => {
+    const { mealEntryId, rating, comment, type } = req.body;
+
+    if (!["breakfast", "lunch", "dinner"].includes(type)) {
+        throw new ApiError(400, "type must be breakfast, lunch or dinner")
+    }
+
+
+    if (rating === undefined || rating === null) {
+        throw new ApiError(400, "Rating is required");
+    }
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        throw new ApiError(400, "Rating must be an integer between 1 and 5");
+    }
+
+    if (!req.meal.studentId.equals(req.student._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    const meal = req.meal;
+    const entry = meal.meals.id(mealEntryId);
+
+    if (!entry) {
+        throw new ApiError(404, "Meal entry not found");
+    }
+
+    if (!entry[type].taken) {
+        throw new ApiError(403, "You can only rate a meal you have taken");
+    }
+
+    entry[type].rating = rating;
+
+    if (comment !== undefined) {
+        entry[type].comment = comment;
+    }
+
+    await meal.save();
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                entry[type],
+                "Meal Rated Successfully"
+            )
+        )
+})
+
+const deleteRating = asyncHandler(async (req, res) => {
+    const { mealEntryId, type } = req.params
+
+    if (!["breakfast", "lunch", "dinner"].includes(type)) {
+        throw new ApiError(400, "type must be breakfast, lunch or dinner");
+    }
+
+    const meal = req.meal;
+
+    if (!meal.studentId.equals(req.student._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    const entry = meal.meals.id(mealEntryId);
+
+    if (!entry) {
+        throw new ApiError(404, "Meal entry not found");
+    }
+
+    entry[type].rating = undefined
+    entry[type].comment = undefined
+    await meal.save();
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                entry[type],
+                "Rating deleted successfully"
+            )
+        )
+})
+
+const getMessBill = asyncHandler(async (req, res) => {
+    const meal = await Meal.findOne({ studentId: req.student._id })
+
+    if (!meal) {
+        throw new ApiError(404, "Meal record not found");
+    }
+
+    let bill = 0;
+    for (let i = 0; i < meal.meals.length; i++) {
+        const taken = meal.meals[i].breakfast.taken || meal.meals[i].lunch.taken || meal.meals[i].dinner.taken
+
+        if (taken) {
+            bill += 113
+        }
+    }
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    bill: bill
+                },
+                "Bill fetched Successfully"
             )
         )
 })
@@ -424,5 +539,8 @@ export {
     updateConcernImage,
     deleteConcern,
     forwardConcern,
-    markPresentOrAbsent
+    markPresentOrAbsent,
+    mealRating,
+    deleteRating,
+    getMessBill
 };
