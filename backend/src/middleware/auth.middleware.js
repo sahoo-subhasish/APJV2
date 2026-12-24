@@ -10,15 +10,19 @@ const validateJWT = asyncHandler( async(req, res, next) => {
         throw new ApiError(401, "Unauthorized request")
     }
 
-    const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET)
-
-    const student = await Student.findById(decodedToken?._id).select("-password -refreshToken")
-
-    if(!student) {
-        throw new ApiError(401, "Invalid Access Token")
+    try {
+        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET)
+    
+        const student = await Student.findById(decodedToken?._id).select("-password -refreshToken")
+    
+        if(!student) {
+            throw new ApiError(401, "Invalid Access Token")
+        }
+        req.student = student;
+        next();
+    } catch (error) {
+        throw new ApiError(401, error?.message || "Invalid Access token")
     }
-    req.student = student;
-    next();
 })
 
 export {validateJWT};

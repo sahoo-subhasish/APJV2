@@ -6,7 +6,7 @@ import jwt from "jsonwebtoken"
 import { Concern } from "../models/concern.model.js";
 import { Admin } from "../models/admin.model.js";
 import mongoose from "mongoose";
-import { uplaodOnCloudinary } from "../utils/cloudinary.js";
+import { uploadOnCloudinary } from "../utils/cloudinary.js";
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -128,10 +128,10 @@ const logoutStudent = asyncHandler(async (req, res) => {
 })
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    const incomingRefreshToken = req.cookies?.refreshToken || req.body.refreshToken
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken
 
     if (!incomingRefreshToken) {
-        throw new ApiError(400, "Unauthorized request");
+        throw new ApiError(401, "Unauthorized request");
     }
 
     try {
@@ -186,7 +186,7 @@ const updateStudentPassword = asyncHandler(async (req, res) => {
     }
 
     if (!(newPassword === confirmPassword)) {
-        throw new ApiError(401, "Passwords are not same")
+        throw new ApiError(400, "Passwords are not same")
     }
 
     const student = await Student.findById(req.student?._id);
@@ -280,7 +280,7 @@ const updateConcernImage = asyncHandler(async (req, res) => {
         throw new ApiError(400, "please attach a file")
     }
 
-    const newImage = await uplaodOnCloudinary(newImageLocalPath);
+    const newImage = await uploadOnCloudinary(newImageLocalPath);
     if (!newImage?.url) {
         throw new ApiError(500, "Upload Failed");
     }
@@ -309,6 +309,10 @@ const updateConcernImage = asyncHandler(async (req, res) => {
 })
 
 const deleteConcern = asyncHandler(async (req, res) => {
+
+    if (!(req.concern.status === "pending")) {
+        throw new ApiError(400, "Only pending concerns can be deleted");
+    }
 
     if (!req.concern.studentId.equals(req.student._id)) {
         throw new ApiError(403, "Unauthorized Access");

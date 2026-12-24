@@ -16,7 +16,6 @@ const studentSchema = new Schema({
   bed: {
     type: String,
     required: true,
-    unique: true,
     uppercase: true,
     enum: ["A", "B"]
   },

@@ -5,14 +5,18 @@ import { Admin } from "../models/admin.model.js";
 import jwt from "jsonwebtoken"
 
 const generateAccessTokenAndRefreshToken = async (adminId) => {
-    const admin = await Admin.findById(adminId)
-    const accessToken = admin.generateAccessToken()
-    const refreshToken = admin.generateRefreshToken()
-
-    admin.refreshToken = refreshToken
-    await admin.save({ validateBeforeSave: false })
-
-    return { accessToken, refreshToken }
+    try {
+        const admin = await Admin.findById(adminId)
+        const accessToken = admin.generateAccessToken()
+        const refreshToken = admin.generateRefreshToken()
+    
+        admin.refreshToken = refreshToken
+        await admin.save({ validateBeforeSave: false })
+    
+        return { accessToken, refreshToken }
+    } catch (error) {
+        throw new ApiError(500, "Something went wrong while generating Access and Refresh Token")
+    }
 }
 
 const adminRegister = asyncHandler(async (req, res) => {
@@ -110,10 +114,10 @@ const logoutAdmin = asyncHandler(async (req, res) => {
 })
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    const incomingRefreshToken = req.cookies?.refreshToken || req.body.refreshToken
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken
 
     if (!incomingRefreshToken) {
-        throw new ApiError(400, "Unauthorized request");
+        throw new ApiError(401, "Unauthorized request");
     }
 
     try {
@@ -168,7 +172,7 @@ const updateAdminPassword = asyncHandler(async (req, res) => {
     }
 
     if (!(newPassword === confirmPassword)) {
-        throw new ApiError(401, "Passwords are not same")
+        throw new ApiError(400, "Passwords are not same")
     }
 
     const admin = await Admin.findById(req.admin?._id);
@@ -180,7 +184,7 @@ const updateAdminPassword = asyncHandler(async (req, res) => {
     }
 
     admin.password = newPassword;
-    await student.save({ validateBeforeSave: false });
+    await admin.save({ validateBeforeSave: false });
 
     return res
         .status(200)

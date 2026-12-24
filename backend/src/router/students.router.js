@@ -13,12 +13,7 @@ router.route("/register").post(
 
 router.route("/concerns").post(
     validateJWT,
-    upload.fields([
-        {
-            name : "image",
-            maxCount : 1
-        }
-    ]),
+    upload.single("concernImage"),
     createConcern
 )
 

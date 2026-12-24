@@ -1,6 +1,6 @@
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { uplaodOnCloudinary } from "../utils/cloudinary.js";
+import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { Concern } from "../models/concern.model.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 
@@ -14,11 +14,11 @@ const createConcern = asyncHandler(async (req, res) => {
     }
 
     let imageLocalPath;
-    if (req.files && Array.isArray(req.files.image) && req.files.image.length > 0) {
-        imageLocalPath = req.files.image[0].path
+    if (req.file?.path) {
+        imageLocalPath = req.file.path
     }
 
-    const image = await uplaodOnCloudinary(imageLocalPath);
+    const image = await uploadOnCloudinary(imageLocalPath);
 
     if (imageLocalPath && !image) throw new ApiError(500, "Image upload failed")
 
