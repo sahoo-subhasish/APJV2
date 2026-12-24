@@ -109,4 +109,107 @@ const logoutAdmin = asyncHandler(async (req, res) => {
         .json(new ApiResponse(200, {}, "Admin logged Out"))
 })
 
-export { adminRegister, loginAdmin, logoutAdmin }
+const refreshAccessToken = asyncHandler(async (req, res) => {
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body.refreshToken
+
+    if (!incomingRefreshToken) {
+        throw new ApiError(400, "Unauthorized request");
+    }
+
+    try {
+        const decodedToken = jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET);
+        const user = await Admin.findById(decodedToken?._id);
+
+        if (!user) {
+            throw new ApiError(401, "Invalid refresh token")
+        }
+
+        if (incomingRefreshToken !== user.refreshToken) {
+            throw new ApiError(401, "Expired token")
+        }
+
+        const { accessToken, refreshToken: newRefreshToken } = await generateAccessTokenAndRefreshToken(decodedToken._id)
+
+        const options = {
+            httpOnly: true,
+            secure: true
+        }
+
+        return res
+            .status(200)
+            .cookie("accessToken", accessToken, options)
+            .cookie("refreshToken", newRefreshToken, options)
+            .json(
+                new ApiResponse(
+                    200,
+                    {
+                        accessToken,
+                        refreshToken: newRefreshToken
+                    },
+                    "Access Token refreshed Successfully"
+                )
+            )
+
+
+    } catch (error) {
+        throw new ApiError(401, error?.message || "Invalid refresh token")
+    }
+
+
+})
+
+const updateAdminPassword = asyncHandler(async (req, res) => {
+    const { oldPassword, newPassword, confirmPassword } = req.body
+
+    if (
+        [oldPassword, newPassword, confirmPassword].some((field) => !field?.trim())
+    ) {
+        throw new ApiError(400, "All the fields are required");
+    }
+
+    if (!(newPassword === confirmPassword)) {
+        throw new ApiError(401, "Passwords are not same")
+    }
+
+    const admin = await Admin.findById(req.admin?._id);
+
+    const isPasswordCorrect = await admin.isPasswordCorrect(oldPassword);
+
+    if (!isPasswordCorrect) {
+        throw new ApiError(401, "Unauthorized request")
+    }
+
+    admin.password = newPassword;
+    await student.save({ validateBeforeSave: false });
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "Password Updated Successfully"
+            )
+        )
+})
+
+const getCurrentAdmin = asyncHandler(async (req, res) => {
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                req.admin,
+                "Admin fetched successfully"
+            )
+        )
+})
+
+export { 
+    adminRegister,
+    loginAdmin,
+    logoutAdmin,
+    refreshAccessToken,
+    updateAdminPassword,
+    getCurrentAdmin,
+}
