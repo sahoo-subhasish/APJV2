@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { dbConnect } from "./db/index.js";
 import { app } from "./app.js";
+import { startMealQRScheduler } from "./utils/mealQRCron.js";
 import dns from "node:dns";
 
 
@@ -14,6 +15,7 @@ if (process.env.USE_PUBLIC_DNS === "true") {
 
 await dbConnect()
       .then(() => {
+        startMealQRScheduler();
         app.listen(process.env.PORT, () => {
           console.log("Server is listening at port : ", process.env.PORT)
         })

@@ -11,10 +11,12 @@ app.use(cookieParser())
 //router imports
 import studentRouter from "./router/students.router.js"
 import adminRouter from "./router/admin.router.js"
+import messQRRouter from "./router/messQR.router.js"
 import { errorHandler } from "./middleware/errorHandling.middleware.js";
 
 app.use("/api/v1/students", studentRouter)
 app.use("/api/v1/admin", adminRouter)
+app.use("/api/v1/mess/qr", messQRRouter)
 
 app.use(errorHandler)
 export {app}

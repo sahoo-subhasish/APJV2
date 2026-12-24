@@ -9,6 +9,8 @@ import mongoose from "mongoose";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { validateBeforeEdit } from "../middleware/concern.middleware.js";
 import { Meal } from "../models/mess.model.js";
+import { MealQRSession } from "../models/mealQR.model.js";
+import { getTodayInfo, parseTimeToDate } from "../utils/mealTime.js";
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -528,6 +530,77 @@ const getMessBill = asyncHandler(async (req, res) => {
 })
 
 
+const scanMealQR = asyncHandler(async (req, res) => {
+    const { token } = req.body;
+
+    if (typeof token !== "string" || !token.trim()) {
+        throw new ApiError(400, "QR token is required");
+    }
+
+    const session = await MealQRSession.findOne({
+        token: token.trim(),
+        isActive: true
+    });
+
+    if (!session) {
+        throw new ApiError(400, "Invalid or inactive QR code");
+    }
+
+    const { dateKey, now } = getTodayInfo();
+
+    if (session.dateKey !== dateKey) {
+        throw new ApiError(400, "QR code is not for today");
+    }
+
+    if (now < session.startsAt || now > session.expiresAt) {
+        throw new ApiError(400, "QR code has expired");
+    }
+
+    let mealDoc = await Meal.findOne({ studentId: req.student._id });
+
+    if (!mealDoc) {
+        mealDoc = new Meal({
+            studentId: req.student._id,
+            meals: []
+        });
+    }
+
+    let entry = mealDoc.meals.find(
+        (m) => getTodayInfo(m.date).dateKey === dateKey
+    );
+
+    if (!entry) {
+        mealDoc.meals.push({ date: parseTimeToDate(dateKey, "00:00") });
+        entry = mealDoc.meals[mealDoc.meals.length - 1];
+    }
+
+    if (entry[session.type].taken) {
+        throw new ApiError(
+            409,
+            `You have already marked ${session.type} as taken today`
+        );
+    }
+
+    entry[session.type].taken = true;
+    await mealDoc.save();
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    dateKey,
+                    date: entry.date,
+                    type: session.type,
+                    status: entry[session.type]
+                },
+                `${session.type} marked as taken`
+            )
+        );
+});
+
+
 export {
     registerStudent,
     loginStudent,
@@ -542,5 +615,6 @@ export {
     markPresentOrAbsent,
     mealRating,
     deleteRating,
-    getMessBill
+    getMessBill,
+    scanMealQR
 };

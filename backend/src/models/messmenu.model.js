@@ -12,12 +12,14 @@ const messMenuSchema = new Schema({
       required: true
     },
     startTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     },
     endTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     }
   },
   lunch: {
@@ -26,12 +28,14 @@ const messMenuSchema = new Schema({
       required: true
     },
     startTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     },
     endTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     }
   },
   dinner: {
@@ -40,12 +44,14 @@ const messMenuSchema = new Schema({
       required: true
     },
     startTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     },
     endTime: {
-      type: Date,
-      required: true
+      type: String,
+      required: true,
+      match: /^([01]\d|2[0-3]):[0-5]\d$/
     }
   }
 }, {
