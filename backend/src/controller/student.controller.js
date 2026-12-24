@@ -387,6 +387,31 @@ const forwardConcern = asyncHandler(async (req, res) => {
         )
 })
 
+const markPresentOrAbsent = asyncHandler( async(req, res) => {
+
+    const student = await Student.findByIdAndUpdate(
+        req.student?._id,
+        {
+            $set : {
+                present : !req.student?.present 
+            }
+        },
+        {
+            new : true
+        }
+    ).select("-password -refreshToken")
+
+    return res 
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                student,
+                `Marked as ${student.present === true ? "Present" : "Absent"}`
+            )
+        )
+})
+
 
 export {
     registerStudent,
@@ -398,5 +423,6 @@ export {
     editStudentConcern,
     updateConcernImage,
     deleteConcern,
-    forwardConcern
+    forwardConcern,
+    markPresentOrAbsent
 };
