@@ -68,6 +68,10 @@ const studentSchema = new Schema({
     type: String,
     required: true
   },
+  fcmToken: {
+    type: String,
+    default: null
+  },
   birthdate: Date
 }, {
   timestamps: true
@@ -100,7 +104,7 @@ studentSchema.methods.generateRefreshToken = function () {
   )
 }
 
-studentSchema.methods.isPasswordCorrect = async function(password) {
+studentSchema.methods.isPasswordCorrect = async function (password) {
   return bcrypt.compare(password, this.password)
 }
 

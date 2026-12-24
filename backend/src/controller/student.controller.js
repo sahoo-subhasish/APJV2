@@ -61,7 +61,7 @@ const registerStudent = asyncHandler(async (req, res) => {
         student._id
     ).select("-password -refreshToken");
 
-    return res.status(201).json(
+    return res.status(200).json(
         new ApiResponse(200, createdStudent, "Student Registered Successfully")
     )
 })
@@ -71,6 +71,9 @@ const loginStudent = asyncHandler(async (req, res) => {
 
     if (!regNumber?.trim()) {
         throw new ApiError(400, "Registration Number required")
+    }
+    if (!password?.trim()) {
+        throw new ApiError(400, "Password required")
     }
 
     const student = await Student.findOne({ regNumber });
@@ -110,7 +113,8 @@ const logoutStudent = asyncHandler(async (req, res) => {
     await Student.findByIdAndUpdate(student._id,
         {
             $set: {
-                refreshToken: undefined
+                refreshToken: undefined,
+                fcmToken : null
             }
         },
         {
@@ -600,6 +604,36 @@ const scanMealQR = asyncHandler(async (req, res) => {
         );
 });
 
+const saveFCMToken = asyncHandler( async(req, res) => {
+    const {fcmToken} = req.body;
+
+    if(typeof fcmToken !== "string" || !fcmToken?.trim()){
+        throw new ApiError(400, "FCM token is required");
+    }
+
+    const student = await Student.findByIdAndUpdate(
+        req.student._id,
+        {
+            $set : {
+                fcmToken : fcmToken
+            }
+        },
+        {
+            new : true
+        }
+    )
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "FCM token saved successfully"
+            )
+        )
+})
+
 
 export {
     registerStudent,
@@ -616,5 +650,6 @@ export {
     mealRating,
     deleteRating,
     getMessBill,
-    scanMealQR
+    scanMealQR,
+    saveFCMToken
 };

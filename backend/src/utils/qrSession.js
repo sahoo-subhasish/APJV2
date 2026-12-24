@@ -13,6 +13,7 @@ const generateQRCodeImage = async (token) => {
 
 const getOrCreateMealQRSession = async ({ dateKey, type, startsAt, expiresAt }) => {
   let session = await MealQRSession.findOne({ dateKey, type });
+  let created = false
 
   if (!session) {
     try {
@@ -24,6 +25,8 @@ const getOrCreateMealQRSession = async ({ dateKey, type, startsAt, expiresAt }) 
         expiresAt,
         isActive: true
       });
+
+      created = true;
     } catch (error) {
       if (error.code === 11000) {
         session = await MealQRSession.findOne({ dateKey, type });
@@ -35,7 +38,7 @@ const getOrCreateMealQRSession = async ({ dateKey, type, startsAt, expiresAt }) 
 
   const qrImage = session.isActive ? await generateQRCodeImage(session.token) : null;
 
-  return { session, qrImage };
+  return { session, qrImage, created };
 };
 
 const regenerateMealQRSession = async ({

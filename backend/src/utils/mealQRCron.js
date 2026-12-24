@@ -7,6 +7,7 @@ import {
   getActiveMealSlot
 } from "./mealTime.js";
 import { getOrCreateMealQRSession } from "./qrSession.js";
+import { sendMessNotification } from "./sendNotification.js";
 
 const syncMealQRState = async () => {
   const { dateKey, dayName, now } = getTodayInfo();
@@ -22,12 +23,20 @@ const syncMealQRState = async () => {
   const activeSlot = getActiveMealSlot(menu, dateKey, now);
   if (!activeSlot) return;
 
-  await getOrCreateMealQRSession({
+  const { created } = await getOrCreateMealQRSession({
     dateKey,
     type: activeSlot.type,
     startsAt: activeSlot.startsAt,
     expiresAt: activeSlot.expiresAt
   });
+
+  if (created) {
+    await sendMessNotification(
+      `${activeSlot.type} is Live!`,
+      "Let's Goooo!",
+      { type: activeSlot.type, dateKey }
+    );
+  }
 };
 
 const startMealQRScheduler = () => {

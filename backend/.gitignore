@@ -117,4 +117,8 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
+# Firebase Admin SDK service account keys
+apj-hostel-86795-firebase-adminsdk-fbsvc-dd4e35ff64.json
+*-firebase-adminsdk-*.json
+
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Node

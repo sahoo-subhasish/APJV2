@@ -9,10 +9,10 @@ const generateAccessTokenAndRefreshToken = async (adminId) => {
         const admin = await Admin.findById(adminId)
         const accessToken = admin.generateAccessToken()
         const refreshToken = admin.generateRefreshToken()
-    
+
         admin.refreshToken = refreshToken
         await admin.save({ validateBeforeSave: false })
-    
+
         return { accessToken, refreshToken }
     } catch (error) {
         throw new ApiError(500, "Something went wrong while generating Access and Refresh Token")
@@ -42,7 +42,7 @@ const adminRegister = asyncHandler(async (req, res) => {
 
     const createdAdmin = await Admin.findById(admin._id).select("-password -refreshToken")
 
-    return res.status(201).json(
+    return res.status(200).json(
         new ApiResponse(200, createdAdmin, "Admin Registered Successfully")
     )
 
@@ -51,8 +51,12 @@ const adminRegister = asyncHandler(async (req, res) => {
 const loginAdmin = asyncHandler(async (req, res) => {
     const { contactNumber, password } = req.body
 
-    if (contactNumber?.trim() === "") {
+    if (!contactNumber?.trim()) {
         throw new ApiError(400, "Mobile Number required")
+    }
+
+    if (!password?.trim()) {
+        throw new ApiError(400, "Password required")
     }
 
     const admin = await Admin.findOne({ contactNumber });
@@ -209,7 +213,7 @@ const getCurrentAdmin = asyncHandler(async (req, res) => {
         )
 })
 
-export { 
+export {
     adminRegister,
     loginAdmin,
     logoutAdmin,

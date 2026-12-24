@@ -14,7 +14,8 @@ import {
     mealRating,
     deleteRating,
     getMessBill,
-    scanMealQR
+    scanMealQR,
+    saveFCMToken
 } from "../controller/student.controller.js";
 import { createConcern, resolveOrReject } from "../controller/concern.controller.js";
 import { upload } from "../middleware/multer.middleware.js";
@@ -32,6 +33,7 @@ router.route("/logout").post(validateJWT, logoutStudent);
 router.route("/refresh-token").post(refreshAccessToken);
 router.route("/update-password").patch(validateJWT, updateStudentPassword);
 router.route("/me").get(validateJWT, getCurrentStudent);
+router.route("/fcm-token").post(validateJWT, saveFCMToken);
 
 // hostel attendance
 router.route("/attendance").patch(validateJWT, markPresentOrAbsent);
