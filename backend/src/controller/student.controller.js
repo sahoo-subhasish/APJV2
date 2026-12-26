@@ -13,6 +13,7 @@ import { MessMenu } from "../models/messmenu.model.js";
 import { MealQRSession } from "../models/mealQR.model.js";
 import { getTodayInfo, getActiveMealSlot, parseTimeToDate } from "../utils/mealTime.js";
 import { Notice } from "../models/notice.model.js";
+import { sendConcernStatusNotification } from "../utils/sendNotification.js";
 
 const DAY_ORDER = [
     "Sunday",
@@ -24,6 +25,28 @@ const DAY_ORDER = [
     "Saturday"
 ];
 const MESS_DAILY_RATE = 113;
+
+const ANONYMOUS_STUDENT = {
+    _id: null,
+    fullName: "Anonymous Student",
+    regNumber: "Hidden",
+    roomNumber: "—",
+    bed: "—",
+    branch: "Hidden",
+    role: "general"
+};
+
+const maskAnonymousForViewer = (concern, viewerStudentId) => {
+    if (!concern?.isAnonymous) return concern;
+    const ownerId = concern.studentId?._id || concern.studentId;
+    if (viewerStudentId && ownerId && ownerId.toString() === viewerStudentId.toString()) {
+        return concern;
+    }
+    return {
+        ...concern,
+        studentId: ANONYMOUS_STUDENT
+    };
+};
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -107,7 +130,7 @@ const loginStudent = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true,
-        // secure: true
+        secure: true
     }
 
     return res
@@ -151,7 +174,7 @@ const logoutStudent = asyncHandler(async (req, res) => {
 })
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken
+    const incomingRefreshToken = req.body?.refreshToken || req.cookies?.refreshToken
 
     if (!incomingRefreshToken) {
         throw new ApiError(401, "Unauthorized request");
@@ -371,6 +394,13 @@ const forwardConcern = asyncHandler(async (req, res) => {
         throw new ApiError(403, "Only the respective Committee Members can forward")
     }
 
+    if (req.student.role !== "general-secretary") {
+        const assignedSubjects = (req.student.committeeSubjects || []).map((s) => s.toLowerCase());
+        if (!assignedSubjects.includes(String(req.concern.subject).toLowerCase())) {
+            throw new ApiError(403, `Only the ${req.concern.subject} committee members can forward this concern`)
+        }
+    }
+
     const admin = await Admin.findById(wardenId);
 
     if (!admin) {
@@ -391,13 +421,25 @@ const forwardConcern = asyncHandler(async (req, res) => {
         req.concern._id,
         {
             $set: {
-                status: "forwarded"
+                status: "forwarded",
+                wasForwarded: true
             }
         },
         {
             new: true
         }
     )
+
+    try {
+        await sendConcernStatusNotification(
+            req.concern.studentId,
+            "forwarded",
+            forwardedConcern.subject,
+            forwardedConcern._id
+        );
+    } catch (err) {
+        console.error("Concern forward notification failed:", err);
+    }
 
     return res
         .status(200)
@@ -728,11 +770,31 @@ const getStudentConcerns = asyncHandler(async (req, res) => {
 
 const getCommitteeConcerns = asyncHandler(async (req, res) => {
     if (req.student.role === "general") {
-        throw new ApiError(403, "Only committee members can access all student concerns");
+        throw new ApiError(403, "Only committee members can access committee concerns");
+    }
+
+    const isGeneralSecretary = req.student.role === "general-secretary";
+    const assignedSubjects = (req.student.committeeSubjects || []).map((s) => s.toLowerCase());
+    const emptyCounts = { pending: 0, forwarded: 0, resolved: 0, rejected: 0 };
+
+    if (!isGeneralSecretary && !assignedSubjects.length) {
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    {
+                        concerns: [],
+                        counts: emptyCounts,
+                        committeeSubjects: []
+                    },
+                    "No committee subjects assigned to your account"
+                )
+            );
     }
 
     const { status, subject, search } = req.query;
-    const matchStage = {};
+    const matchStage = isGeneralSecretary ? {} : { subject: { $in: assignedSubjects } };
 
     if (typeof status === "string" && status.trim()) {
         const normalizedStatus = status.trim().toLowerCase();
@@ -743,7 +805,11 @@ const getCommitteeConcerns = asyncHandler(async (req, res) => {
     }
 
     if (typeof subject === "string" && subject.trim()) {
-        matchStage.subject = subject.trim().toLowerCase();
+        const normalizedSubject = subject.trim().toLowerCase();
+        if (!isGeneralSecretary && !assignedSubjects.includes(normalizedSubject)) {
+            throw new ApiError(403, "You are not assigned to this committee subject");
+        }
+        matchStage.subject = normalizedSubject;
     }
 
     if (typeof search === "string" && search.trim()) {
@@ -804,10 +870,14 @@ const getCommitteeConcerns = asyncHandler(async (req, res) => {
         }
     ]);
 
-    const counts = { pending: 0, forwarded: 0, resolved: 0, rejected: 0 };
+    const counts = { ...emptyCounts };
     for (const item of result?.statusCounts || []) {
         if (item._id in counts) counts[item._id] = item.count;
     }
+
+    const maskedConcerns = (result?.concerns || []).map((c) =>
+        maskAnonymousForViewer(c, req.student._id)
+    );
 
     return res
         .status(200)
@@ -815,8 +885,9 @@ const getCommitteeConcerns = asyncHandler(async (req, res) => {
             new ApiResponse(
                 200,
                 {
-                    concerns: result?.concerns || [],
-                    counts
+                    concerns: maskedConcerns,
+                    counts,
+                    committeeSubjects: isGeneralSecretary ? ["all"] : assignedSubjects
                 },
                 "Committee concerns fetched successfully"
             )
@@ -840,9 +911,14 @@ const getConcernById = asyncHandler(async (req, res) => {
 
     const ownerId = concern.studentId?._id || concern.studentId;
     const isOwner = ownerId?.toString() === req.student._id.toString();
-    const isCommittee = req.student.role !== "general";
+    const isGeneralSecretary = req.student.role === "general-secretary";
+    const assignedSubjects = (req.student.committeeSubjects || []).map((s) => s.toLowerCase());
+    const isRespectiveCommittee =
+        isGeneralSecretary ||
+        (req.student.role === "committee-member" &&
+            assignedSubjects.includes(String(concern.subject).toLowerCase()));
 
-    if (!isOwner && !isCommittee) {
+    if (!isOwner && !isRespectiveCommittee) {
         throw new ApiError(403, "Unauthorized Access");
     }
 
@@ -851,7 +927,7 @@ const getConcernById = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(
                 200,
-                concern,
+                maskAnonymousForViewer(concern, req.student._id),
                 "Concern fetched successfully"
             )
         );
@@ -983,8 +1059,18 @@ const saveFCMToken = asyncHandler( async(req, res) => {
 })
 
 
+const getReadNoticeSet = (student) =>
+    new Set((student.readNoticeIds || []).map((id) => id.toString()));
+
+const isNoticeUnread = (notice, lastSeen, readSet) => {
+    if (readSet.has(notice._id.toString())) return false;
+    if (lastSeen && new Date(notice.createdAt) <= new Date(lastSeen)) return false;
+    return true;
+};
+
 const getNotices = asyncHandler(async (req, res) => {
     const lastSeen = req.student.lastSeenNoticeAt;
+    const readSet = getReadNoticeSet(req.student);
 
     const notices = await Notice.find()
         .populate("adminId", "fullName role")
@@ -993,7 +1079,7 @@ const getNotices = asyncHandler(async (req, res) => {
 
     const noticesWithFlag = notices.map((n) => ({
         ...n,
-        isNew: !lastSeen || n.createdAt > lastSeen
+        isNew: isNoticeUnread(n, lastSeen, readSet)
     }));
 
     const unseenCount = noticesWithFlag.filter((n) => n.isNew).length;
@@ -1014,7 +1100,14 @@ const getNotices = asyncHandler(async (req, res) => {
 
 const getUnseenNoticeCount = asyncHandler(async (req, res) => {
     const lastSeen = req.student.lastSeenNoticeAt;
-    const filter = lastSeen ? { createdAt: { $gt: lastSeen } } : {};
+    const readIds = req.student.readNoticeIds || [];
+    const filter = {};
+    if (lastSeen) {
+        filter.createdAt = { $gt: lastSeen };
+    }
+    if (readIds.length) {
+        filter._id = { $nin: readIds };
+    }
 
     const unseenCount = await Notice.countDocuments(filter);
 
@@ -1025,6 +1118,45 @@ const getUnseenNoticeCount = asyncHandler(async (req, res) => {
                 200,
                 { unseenCount },
                 "Unseen notice count fetched successfully"
+            )
+        );
+});
+
+const markNoticeRead = asyncHandler(async (req, res) => {
+    const { noticeId } = req.params;
+
+    if (!mongoose.isValidObjectId(noticeId)) {
+        throw new ApiError(400, "Invalid noticeId");
+    }
+
+    const notice = await Notice.findById(noticeId).select("_id").lean();
+    if (!notice) {
+        throw new ApiError(404, "Notice not found");
+    }
+
+    const updatedStudent = await Student.findByIdAndUpdate(
+        req.student._id,
+        { $addToSet: { readNoticeIds: notice._id } },
+        { new: true }
+    ).select("lastSeenNoticeAt readNoticeIds");
+
+    const filter = {};
+    if (updatedStudent.lastSeenNoticeAt) {
+        filter.createdAt = { $gt: updatedStudent.lastSeenNoticeAt };
+    }
+    if (updatedStudent.readNoticeIds?.length) {
+        filter._id = { $nin: updatedStudent.readNoticeIds };
+    }
+
+    const unseenCount = await Notice.countDocuments(filter);
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                { noticeId: notice._id, unseenCount },
+                "Notice marked as read"
             )
         );
 });
@@ -1074,5 +1206,6 @@ export {
     saveFCMToken,
     getNotices,
     getUnseenNoticeCount,
+    markNoticeRead,
     markNoticesSeen
 };

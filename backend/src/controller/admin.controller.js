@@ -121,7 +121,7 @@ const logoutAdmin = asyncHandler(async (req, res) => {
 })
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken
+    const incomingRefreshToken = req.body?.refreshToken || req.cookies?.refreshToken
 
     if (!incomingRefreshToken) {
         throw new ApiError(401, "Unauthorized request");
@@ -354,6 +354,17 @@ const getConcerns = asyncHandler(async (req, res) => {
 
     const realConcerns = enrichedConcerns.map((concern) => ({
         ...concern,
+        studentId: concern.isAnonymous
+            ? {
+                _id: null,
+                fullName: "Anonymous Student",
+                regNumber: "Hidden",
+                roomNumber: "—",
+                bed: "—",
+                branch: "Hidden",
+                contactNumber: ""
+            }
+            : concern.studentId,
         forwardedBy: forwarderMap.get(concern._id.toString()) || null
     }));
 

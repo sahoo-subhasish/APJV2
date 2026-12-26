@@ -1,0 +1,40 @@
+import { apiClient } from '../../api/axiosInstance';
+import { API_ENDPOINTS } from '../../api/endpoints';
+import type { ApiResponse } from '../../types/api';
+import type { Concern, Notice } from '../../types/models';
+
+export const adminService = {
+  async getConcerns(): Promise<Concern[]> {
+    const res = await apiClient.get<ApiResponse<Concern[]>>(API_ENDPOINTS.admin.concerns);
+    return res.data.data;
+  },
+
+  async updateConcernStatus(
+    concernId: string,
+    status: 'resolved' | 'rejected'
+  ): Promise<Concern> {
+    const res = await apiClient.patch<ApiResponse<Concern>>(
+      API_ENDPOINTS.admin.concernStatus(status),
+      { concernId }
+    );
+    return res.data.data;
+  },
+
+  async getNotices(): Promise<Notice[]> {
+    const res = await apiClient.get<ApiResponse<Notice[]>>(API_ENDPOINTS.admin.notices);
+    return res.data.data;
+  },
+
+  async createNotice(notice: string): Promise<Notice> {
+    const res = await apiClient.post<ApiResponse<Notice>>(API_ENDPOINTS.admin.createNotice, {
+      notice: notice.trim(),
+    });
+    return res.data.data;
+  },
+
+  async deleteNotice(noticeId: string): Promise<void> {
+    await apiClient.delete<ApiResponse<Record<string, never>>>(
+      API_ENDPOINTS.admin.deleteNotice(noticeId)
+    );
+  },
+};

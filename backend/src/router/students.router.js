@@ -24,6 +24,7 @@ import {
     saveFCMToken,
     getNotices,
     getUnseenNoticeCount,
+    markNoticeRead,
     markNoticesSeen
 } from "../controller/student.controller.js";
 import { createConcern, resolveOrReject } from "../controller/concern.controller.js";
@@ -129,6 +130,7 @@ router.route("/admins").get(
 // notices
 router.route("/notices").get(validateJWT, getNotices);
 router.route("/notices/unseen-count").get(validateJWT, getUnseenNoticeCount);
+router.route("/notices/:noticeId/read").patch(validateJWT, markNoticeRead);
 router.route("/notices/seen").patch(validateJWT, markNoticesSeen);
 
 export default router;

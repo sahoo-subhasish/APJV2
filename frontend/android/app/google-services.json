@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "504926968551",
+    "project_id": "apj-hostel-86795",
+    "storage_bucket": "apj-hostel-86795.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:504926968551:android:704deaaceafec2c580e042",
+        "android_client_info": {
+          "package_name": "com.apjv2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3ikJ-t0ExZ8rLDjcBKU9FMnyIJL63Et8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

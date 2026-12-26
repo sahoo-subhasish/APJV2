@@ -25,7 +25,21 @@ const studentSchema = new Schema({
     default: "general",
     trim: true,
     lowercase: true,
-    enum: ["general", "committee-member"]
+    enum: ["general", "committee-member", "general-secretary"]
+  },
+  committeeSubjects: {
+    type: [String],
+    default: [],
+    enum: [
+      "electricity",
+      "mess",
+      "antiragging",
+      "plumbing",
+      "hygiene",
+      "sports",
+      "cultural",
+      "antidrug"
+    ]
   },
   program: {
     type: String,
@@ -76,6 +90,12 @@ const studentSchema = new Schema({
     type: Date,
     default: null
   },
+  readNoticeIds: [
+    {
+      type: Schema.Types.ObjectId,
+      ref: "Notice"
+    }
+  ],
   birthdate: Date
 }, {
   timestamps: true

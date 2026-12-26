@@ -31,6 +31,14 @@ const concernSchema = new Schema({
   },
   image: {
     type : String
+  },
+  isAnonymous: {
+    type: Boolean,
+    default: false
+  },
+  wasForwarded: {
+    type: Boolean,
+    default: false
   }
 }, {
   timestamps: true

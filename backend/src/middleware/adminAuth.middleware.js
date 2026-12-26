@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken"
 import { Admin } from "../models/admin.model.js";
 
 const validateJWT = asyncHandler( async(req, res, next) => {
-    const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "")
+    const token = req.header("Authorization")?.replace("Bearer ", "") || req.cookies?.accessToken
 
     if(!token) {
         throw new ApiError(401, "Unauthorized request")

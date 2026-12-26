@@ -1,0 +1,107 @@
+diff --git a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/NavigationTurboModule.kt b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/NavigationTurboModule.kt
+index de36aa6..412b7e6 100644
+--- a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/NavigationTurboModule.kt
++++ b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/NavigationTurboModule.kt
+@@ -65,7 +65,7 @@ class NavigationTurboModule(
+                 UiUtils.getBottomTabsHeight(reactApplicationContext).toFloat()
+             ).toDouble()
+         constants[Constants.STATUS_BAR_HEIGHT_KEY] =
+-            UiUtils.pxToDp(reactApplicationContext, getStatusBarHeight(currentActivity).toFloat())
++            UiUtils.pxToDp(reactApplicationContext, getStatusBarHeight(reactApplicationContext.currentActivity).toFloat())
+                 .toDouble()
+         constants[Constants.TOP_BAR_HEIGHT_KEY] = UiUtils.pxToDp(
+             reactApplicationContext,
+@@ -84,7 +84,7 @@ class NavigationTurboModule(
+         handle {
+             Log.d("NavigationTurboModule", "setRoot handle ${Thread.currentThread()}")
+             val viewController = layoutFactory.create(layoutTree)
+-            val activity = currentActivity
++            val activity = reactApplicationContext.currentActivity
+             if (activity == null) {
+                 promise.reject("ACTIVITY_NULL", "Activity is null")
+                 return@handle
+@@ -299,7 +299,7 @@ class NavigationTurboModule(
+         if (activity == null) {
+             Log.e("NavigationTurboModule", "current activity is null!")
+         }
+-        return currentActivity as NavigationActivity?
++        return reactApplicationContext.currentActivity as NavigationActivity?
+     }
+ 
+     companion object {
+diff --git a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/modal/ModalViewManager.kt b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/modal/ModalViewManager.kt
+index 2ab4afc..9e923df 100644
+--- a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/modal/ModalViewManager.kt
++++ b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/react/modal/ModalViewManager.kt
+@@ -141,7 +141,7 @@ private fun getModalHostSize(activity: Activity): Point {
+ private class ModalHostShadowNode : LayoutShadowNode() {
+     override fun addChildAt(child: ReactShadowNodeImpl, i: Int) {
+         super.addChildAt(child, i)
+-        themedContext?.currentActivity?.let {
++        getThemedContext()?.currentActivity?.let {
+             val modalSize = getModalHostSize(it)
+             child.setStyleWidth(modalSize.x.toFloat())
+             child.setStyleHeight(modalSize.y.toFloat())
+diff --git a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/utils/Context.kt b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/utils/Context.kt
+index adee027..baad863 100644
+--- a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/utils/Context.kt
++++ b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/utils/Context.kt
+@@ -1,13 +1,13 @@
+ package com.reactnativenavigation.utils
+ 
+ import android.content.Context
++import android.content.pm.ApplicationInfo
+ import android.content.res.Configuration
+ import androidx.appcompat.app.AppCompatDelegate
+-import com.facebook.react.ReactApplication
+ import com.reactnativenavigation.NavigationApplication
+ 
+ fun Context.isDebug(): Boolean {
+-    return (applicationContext as ReactApplication).reactNativeHost.useDeveloperSupport
++    return (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+ }
+ fun isDarkMode() = NavigationApplication.instance.isDarkMode()
+ fun Context.isDarkMode(): Boolean = when (AppCompatDelegate.getDefaultNightMode()) {
+diff --git a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/TransitionAnimatorCreator.kt b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/TransitionAnimatorCreator.kt
+index f8fb694..7e30298 100644
+--- a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/TransitionAnimatorCreator.kt
++++ b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/TransitionAnimatorCreator.kt
+@@ -152,9 +152,8 @@ open class TransitionAnimatorCreator @JvmOverloads constructor(private val trans
+         parent.addView(element, index, lp)
+     }
+ 
+-    private fun getZIndex(view: View) = ViewGroupManager.getViewZIndex(view)
+-            ?: ViewTags.get(view, R.id.original_z_index)
+-            ?: 0
++    private fun getZIndex(view: View) = ViewTags.get(view, R.id.original_z_index)
++            ?: view.z.toInt()
+ 
+     private fun addToOverlay(vc: ViewController<*>, element: View, lp: FrameLayout.LayoutParams) {
+         val viewController = vc.parentController ?: vc
+diff --git a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/animators/ReactImageMatrixAnimator.kt b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/animators/ReactImageMatrixAnimator.kt
+index 1d8f81c..29b2e5f 100644
+--- a/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/animators/ReactImageMatrixAnimator.kt
++++ b/node_modules/react-native-navigation/android/src/main/java/com/reactnativenavigation/views/element/animators/ReactImageMatrixAnimator.kt
+@@ -27,13 +27,15 @@ class ReactImageMatrixAnimator(from: View, to: View) : PropertyAnimatorCreator<R
+             val parentScalyY = (from.parent as View).scaleY
+ 
+             val fromBounds = calculateBounds(from, parentScaleX, parentScalyY)
+-            hierarchy.actualImageScaleType = InterpolatingScaleType(
+-                    getScaleType(from),
+-                    getScaleType(to),
+-                    fromBounds,
+-                    calculateBounds(to),
+-                    PointF(from.width * parentScaleX / 2f, from.height * parentScalyY / 2f),
+-                    PointF(to.width / 2f, to.height / 2f)
++            hierarchy.setActualImageScaleType(
++                    InterpolatingScaleType(
++                            getScaleType(from),
++                            getScaleType(to),
++                            fromBounds,
++                            calculateBounds(to),
++                            PointF(from.width * parentScaleX / 2f, from.height * parentScalyY / 2f),
++                            PointF(to.width / 2f, to.height / 2f)
++                    )
+             )
+ 
+             to.layoutParams.width = max(from.width, to.width)
