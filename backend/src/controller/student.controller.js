@@ -9,9 +9,23 @@ import mongoose from "mongoose";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { validateBeforeEdit } from "../middleware/concern.middleware.js";
 import { Meal } from "../models/mess.model.js";
+import { MessMenu } from "../models/messmenu.model.js";
 import { MealQRSession } from "../models/mealQR.model.js";
-import { getTodayInfo, parseTimeToDate } from "../utils/mealTime.js";
+import { getTodayInfo, getActiveMealSlot, parseTimeToDate } from "../utils/mealTime.js";
 import { Notice } from "../models/notice.model.js";
+
+const DAY_ORDER = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+];
+const MESS_DAILY_RATE = 113;
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -506,19 +520,89 @@ const deleteRating = asyncHandler(async (req, res) => {
 })
 
 const getMessBill = asyncHandler(async (req, res) => {
-    const meal = await Meal.findOne({ studentId: req.student._id })
+    const mealSummary = await Meal.aggregate([
+        { $match: { studentId: req.student._id } },
+        { $unwind: { path: "$meals", preserveNullAndEmptyArrays: false } },
+        {
+            $match: {
+                $or: [
+                    { "meals.breakfast.taken": true },
+                    { "meals.lunch.taken": true },
+                    { "meals.dinner.taken": true }
+                ]
+            }
+        },
+        {
+            $count: "totalDaysBilled"
+        }
+    ]);
 
-    if (!meal) {
-        throw new ApiError(404, "Meal record not found");
+    const totalDaysBilled = mealSummary[0]?.totalDaysBilled || 0;
+    const bill = totalDaysBilled * MESS_DAILY_RATE;
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    bill,
+                    totalDaysBilled,
+                    ratePerDay: MESS_DAILY_RATE
+                },
+                "Bill fetched Successfully"
+            )
+        )
+})
+
+const getStudentMeals = asyncHandler(async (req, res) => {
+    const { month } = req.query;
+    const mealDoc = await Meal.findOne({ studentId: req.student._id }).lean();
+
+    if (!mealDoc) {
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    {
+                        mealId: null,
+                        studentId: req.student._id,
+                        meals: [],
+                        bill: 0,
+                        totalDaysBilled: 0,
+                        totalMealsTaken: 0,
+                        ratePerDay: MESS_DAILY_RATE
+                    },
+                    "No meal records found yet"
+                )
+            );
     }
 
-    let bill = 0;
-    for (let i = 0; i < meal.meals.length; i++) {
-        const taken = meal.meals[i].breakfast.taken || meal.meals[i].lunch.taken || meal.meals[i].dinner.taken
+    let entries = (mealDoc.meals || []).map((entry) => {
+        const { dateKey } = getTodayInfo(new Date(entry.date));
+        return {
+            ...entry,
+            dateKey
+        };
+    });
 
-        if (taken) {
-            bill += 113
-        }
+    if (typeof month === "string" && /^\d{4}-\d{2}$/.test(month.trim())) {
+        const prefix = month.trim();
+        entries = entries.filter((e) => e.dateKey.startsWith(prefix));
+    }
+
+    entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    let totalDaysBilled = 0;
+    let totalMealsTaken = 0;
+
+    for (const entry of entries) {
+        const b = Boolean(entry.breakfast?.taken);
+        const l = Boolean(entry.lunch?.taken);
+        const d = Boolean(entry.dinner?.taken);
+        if (b || l || d) totalDaysBilled += 1;
+        totalMealsTaken += Number(b) + Number(l) + Number(d);
     }
 
     return res
@@ -527,11 +611,274 @@ const getMessBill = asyncHandler(async (req, res) => {
             new ApiResponse(
                 200,
                 {
-                    bill: bill
+                    mealId: mealDoc._id,
+                    studentId: mealDoc.studentId,
+                    meals: entries,
+                    bill: totalDaysBilled * MESS_DAILY_RATE,
+                    totalDaysBilled,
+                    totalMealsTaken,
+                    ratePerDay: MESS_DAILY_RATE
                 },
-                "Bill fetched Successfully"
+                "Meal history fetched successfully"
             )
-        )
+        );
+})
+
+const getMessMenu = asyncHandler(async (req, res) => {
+    const { day } = req.query;
+    const { dateKey, dayName, now } = getTodayInfo();
+
+    const menus = await MessMenu.aggregate([
+        {
+            $addFields: {
+                dayIndex: { $indexOfArray: [DAY_ORDER, "$day"] }
+            }
+        },
+        { $sort: { dayIndex: 1 } },
+        { $project: { dayIndex: 0 } }
+    ]);
+
+    if (typeof day === "string" && day.trim()) {
+        const normalizedDay =
+            day.trim().charAt(0).toUpperCase() + day.trim().slice(1).toLowerCase();
+        if (!DAY_ORDER.includes(normalizedDay)) {
+            throw new ApiError(400, "Invalid day parameter");
+        }
+        const selectedMenu = menus.find((m) => m.day === normalizedDay) || null;
+        if (!selectedMenu) {
+            throw new ApiError(404, `Mess menu not found for ${normalizedDay}`);
+        }
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    {
+                        today: dayName,
+                        dateKey,
+                        menu: selectedMenu
+                    },
+                    `Mess menu fetched for ${normalizedDay}`
+                )
+            );
+    }
+
+    const todayMenu = menus.find((m) => m.day === dayName) || null;
+    const activeSlot = todayMenu ? getActiveMealSlot(todayMenu, dateKey, now) : null;
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    today: dayName,
+                    dateKey,
+                    todayMenu,
+                    activeMeal: activeSlot
+                        ? {
+                            type: activeSlot.type,
+                            startsAt: activeSlot.startsAt,
+                            expiresAt: activeSlot.expiresAt
+                        }
+                        : null,
+                    menu: menus
+                },
+                "Mess menu fetched successfully"
+            )
+        );
+})
+
+const getStudentConcerns = asyncHandler(async (req, res) => {
+    const { status, subject, search } = req.query;
+    const matchStage = { studentId: req.student._id };
+
+    if (typeof status === "string" && status.trim()) {
+        const normalizedStatus = status.trim().toLowerCase();
+        if (!["pending", "forwarded", "resolved", "rejected"].includes(normalizedStatus)) {
+            throw new ApiError(400, "Invalid status filter");
+        }
+        matchStage.status = normalizedStatus;
+    }
+
+    if (typeof subject === "string" && subject.trim()) {
+        matchStage.subject = subject.trim().toLowerCase();
+    }
+
+    if (typeof search === "string" && search.trim()) {
+        const regex = new RegExp(escapeRegex(search.trim()), "i");
+        matchStage.$or = [{ complaint: regex }, { subject: regex }];
+    }
+
+    const concerns = await Concern.find(matchStage)
+        .populate("studentId", "fullName regNumber roomNumber bed branch role")
+        .sort({ createdAt: -1 })
+        .lean();
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                concerns,
+                "Student concerns fetched successfully"
+            )
+        );
+})
+
+const getCommitteeConcerns = asyncHandler(async (req, res) => {
+    if (req.student.role === "general") {
+        throw new ApiError(403, "Only committee members can access all student concerns");
+    }
+
+    const { status, subject, search } = req.query;
+    const matchStage = {};
+
+    if (typeof status === "string" && status.trim()) {
+        const normalizedStatus = status.trim().toLowerCase();
+        if (!["pending", "forwarded", "resolved", "rejected"].includes(normalizedStatus)) {
+            throw new ApiError(400, "Invalid status filter");
+        }
+        matchStage.status = normalizedStatus;
+    }
+
+    if (typeof subject === "string" && subject.trim()) {
+        matchStage.subject = subject.trim().toLowerCase();
+    }
+
+    if (typeof search === "string" && search.trim()) {
+        const regex = new RegExp(escapeRegex(search.trim()), "i");
+        matchStage.$or = [{ complaint: regex }, { subject: regex }];
+    }
+
+    const [result] = await Concern.aggregate([
+        { $match: matchStage },
+        {
+            $facet: {
+                concerns: [
+                    { $sort: { createdAt: -1 } },
+                    {
+                        $lookup: {
+                            from: "students",
+                            localField: "studentId",
+                            foreignField: "_id",
+                            as: "student",
+                            pipeline: [
+                                {
+                                    $project: {
+                                        fullName: 1,
+                                        regNumber: 1,
+                                        roomNumber: 1,
+                                        bed: 1,
+                                        branch: 1,
+                                        role: 1
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        $unwind: {
+                            path: "$student",
+                            preserveNullAndEmptyArrays: true
+                        }
+                    },
+                    {
+                        $addFields: {
+                            studentId: "$student"
+                        }
+                    },
+                    {
+                        $project: { student: 0 }
+                    }
+                ],
+                statusCounts: [
+                    {
+                        $group: {
+                            _id: "$status",
+                            count: { $sum: 1 }
+                        }
+                    }
+                ]
+            }
+        }
+    ]);
+
+    const counts = { pending: 0, forwarded: 0, resolved: 0, rejected: 0 };
+    for (const item of result?.statusCounts || []) {
+        if (item._id in counts) counts[item._id] = item.count;
+    }
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    concerns: result?.concerns || [],
+                    counts
+                },
+                "Committee concerns fetched successfully"
+            )
+        );
+})
+
+const getConcernById = asyncHandler(async (req, res) => {
+    const { concernId } = req.params;
+
+    if (!mongoose.isValidObjectId(concernId)) {
+        throw new ApiError(400, "Invalid Concern Id");
+    }
+
+    const concern = await Concern.findById(concernId)
+        .populate("studentId", "fullName regNumber roomNumber bed branch role")
+        .lean();
+
+    if (!concern) {
+        throw new ApiError(404, "Concern not found");
+    }
+
+    const ownerId = concern.studentId?._id || concern.studentId;
+    const isOwner = ownerId?.toString() === req.student._id.toString();
+    const isCommittee = req.student.role !== "general";
+
+    if (!isOwner && !isCommittee) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                concern,
+                "Concern fetched successfully"
+            )
+        );
+})
+
+const getAdminsForStudents = asyncHandler(async (req, res) => {
+    const { role } = req.query;
+    const filter = {};
+
+    if (typeof role === "string" && role.trim()) {
+        filter.role = role.trim().toLowerCase();
+    }
+
+    const admins = await Admin.find(filter)
+        .select("_id fullName role contactNumber")
+        .sort({ role: 1, fullName: 1 })
+        .lean();
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                admins,
+                "Admin contacts fetched successfully"
+            )
+        );
 })
 
 
@@ -700,6 +1047,8 @@ const markNoticesSeen = asyncHandler(async (req, res) => {
         );
 });
 
+
+
 export {
     registerStudent,
     loginStudent,
@@ -715,6 +1064,12 @@ export {
     mealRating,
     deleteRating,
     getMessBill,
+    getStudentMeals,
+    getMessMenu,
+    getStudentConcerns,
+    getCommitteeConcerns,
+    getConcernById,
+    getAdminsForStudents,
     scanMealQR,
     saveFCMToken,
     getNotices,

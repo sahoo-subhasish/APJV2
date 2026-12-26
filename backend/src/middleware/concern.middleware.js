@@ -4,7 +4,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
 const validateBeforeEdit = asyncHandler( async(req, _, next) => {
-    const {concernId} = req.body;
+    const concernId = req.body?.concernId || req.params?.concernId || req.query?.concernId;
 
     if(!concernId) {
         throw new ApiError(400, "ConcernId can't be empty");

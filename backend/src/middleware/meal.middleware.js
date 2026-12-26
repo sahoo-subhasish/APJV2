@@ -4,7 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 
 const validateMeal = asyncHandler(async (req, res, next) => {
-    const { mealId } = req.body;
+    const mealId = req.body?.mealId || req.params?.mealId || req.query?.mealId;
 
     if (!mealId) {
         throw new ApiError(400, "MealId is missing")

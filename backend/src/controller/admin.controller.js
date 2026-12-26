@@ -287,11 +287,75 @@ const getNotice = asyncHandler(async (req, res) => {
 })
 
 const getConcerns = asyncHandler(async (req, res) => {
-    const concernIds = req.admin.concerns.map((c) => c.concernId);
+    const concernEntries = req.admin.concerns || [];
+    const concernIds = concernEntries.map((c) => c.concernId);
 
-    const realConcerns = await Concern.find({
-        _id: { $in: concernIds }
-    }).sort({ createdAt: -1 });
+    if (!concernIds.length) {
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    [],
+                    "Concerns fetched Successfully"
+                )
+            );
+    }
+
+    const enrichedConcerns = await Concern.aggregate([
+        { $match: { _id: { $in: concernIds } } },
+        {
+            $lookup: {
+                from: "students",
+                localField: "studentId",
+                foreignField: "_id",
+                as: "student",
+                pipeline: [
+                    {
+                        $project: {
+                            fullName: 1,
+                            regNumber: 1,
+                            roomNumber: 1,
+                            bed: 1,
+                            branch: 1,
+                            contactNumber: 1,
+                            role: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $unwind: {
+                path: "$student",
+                preserveNullAndEmptyArrays: true
+            }
+        },
+        {
+            $addFields: {
+                studentId: "$student"
+            }
+        },
+        { $project: { student: 0 } },
+        { $sort: { createdAt: -1 } }
+    ]);
+
+    const adminWithForwarders = await Admin.findById(req.admin._id)
+        .select("concerns")
+        .populate("concerns.forwardedBy", "fullName regNumber roomNumber bed branch role")
+        .lean();
+
+    const forwarderMap = new Map(
+        (adminWithForwarders?.concerns || []).map((entry) => [
+            entry.concernId.toString(),
+            entry.forwardedBy || null
+        ])
+    );
+
+    const realConcerns = enrichedConcerns.map((concern) => ({
+        ...concern,
+        forwardedBy: forwarderMap.get(concern._id.toString()) || null
+    }));
 
     return res
         .status(200)

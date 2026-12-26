@@ -14,6 +14,12 @@ import {
     mealRating,
     deleteRating,
     getMessBill,
+    getStudentMeals,
+    getMessMenu,
+    getStudentConcerns,
+    getCommitteeConcerns,
+    getConcernById,
+    getAdminsForStudents,
     scanMealQR,
     saveFCMToken,
     getNotices,
@@ -42,6 +48,18 @@ router.route("/fcm-token").post(validateJWT, saveFCMToken);
 router.route("/attendance").patch(validateJWT, markPresentOrAbsent);
 
 // concerns
+router.route("/concerns").get(
+    validateJWT,
+    getStudentConcerns
+);
+router.route("/concerns/committee").get(
+    validateJWT,
+    getCommitteeConcerns
+);
+router.route("/concerns/:concernId").get(
+    validateJWT,
+    getConcernById
+);
 router.route("/concerns").post(
     validateJWT,
     upload.single("concernImage"),
@@ -75,6 +93,14 @@ router.route("/concerns/status/:status").patch(
 );
 
 // meals & ratings
+router.route("/meals").get(
+    validateJWT,
+    getStudentMeals
+);
+router.route("/mess/menu").get(
+    validateJWT,
+    getMessMenu
+);
 router.route("/meals/scan").post(
     validateJWT,
     scanMealQR
@@ -92,6 +118,12 @@ router.route("/meals/:mealEntryId/:type/rating").delete(
 router.route("/meals/bill").get(
     validateJWT,
     getMessBill
+);
+
+// admin contacts / wardens
+router.route("/admins").get(
+    validateJWT,
+    getAdminsForStudents
 );
 
 // notices
