@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -25,6 +24,7 @@ import { AdminNavigator } from '../../navigation/AdminNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { ConcernStatus } from '../../types/models';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { getInitials } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
@@ -76,22 +76,21 @@ export function AdminDashboardScreen({ componentId }: Props) {
   );
 
   const handleDeleteNotice = (noticeId: string) => {
-    Alert.alert('Delete Notice', 'Remove this notice permanently?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteNotice.mutateAsync(noticeId);
-            haptics.success();
-          } catch (err) {
-            haptics.error();
-            Alert.alert('Delete Failed', getUserFriendlyError(err));
-          }
-        },
+    showConfirm({
+      title: 'Delete Notice',
+      message: 'Remove this notice permanently?',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteNotice.mutateAsync(noticeId);
+          haptics.success();
+        } catch (err) {
+          haptics.error();
+          showAlert('Delete Failed', getUserFriendlyError(err), 'danger');
+        }
       },
-    ]);
+    });
   };
 
   return (
@@ -100,7 +99,7 @@ export function AdminDashboardScreen({ componentId }: Props) {
       <View style={styles.header}>
         <View style={styles.welcome}>
           <AppText variant="overline" style={{ color: palette.primary }}>
-            {admin?.role ? `${admin.role.toUpperCase()} PANEL` : 'ADMIN PANEL'}
+            Welcome
           </AppText>
           <AppText variant="display" numberOfLines={1} style={styles.adminName}>
             {admin?.fullName ?? 'Admin'}

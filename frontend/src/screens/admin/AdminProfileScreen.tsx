@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '../../components/common/AppHeader';
 import { AppText } from '../../components/common/AppText';
@@ -17,6 +17,7 @@ import { useAdminMe } from '../../hooks/queries/useAuthQueries';
 import { AdminNavigator } from '../../navigation/AdminNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getInitials } from '../../utils/formatters';
 
 interface Props {
@@ -33,15 +34,18 @@ export function AdminProfileScreen({ componentId }: Props) {
     try {
       await Linking.openURL(DEVELOPER_CREDIT.linkedinUrl);
     } catch {
-      Alert.alert('Unable to Open Link', 'Could not open LinkedIn profile on this device.');
+      showAlert('Unable to Open Link', 'Could not open LinkedIn profile on this device.', 'danger');
     }
   };
 
   const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Logout', style: 'destructive', onPress: () => logoutMutation.mutate('admin') },
-    ]);
+    showConfirm({
+      title: 'Logout',
+      message: 'Are you sure you want to sign out?',
+      confirmLabel: 'Logout',
+      variant: 'danger',
+      onConfirm: () => logoutMutation.mutate('admin'),
+    });
   };
 
   return (

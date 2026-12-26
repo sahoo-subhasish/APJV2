@@ -1,7 +1,6 @@
 import { Formik } from 'formik';
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -27,6 +26,7 @@ import { useMessMenu, useStudentMeals } from '../../hooks/queries/useMealQueries
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { DayOfWeek, MealEntry, MealType } from '../../types/models';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import {
   formatCurrencyINR,
@@ -70,26 +70,25 @@ export function MessScreen() {
 
   const handleDeleteRating = (entry: MealEntry, type: MealType) => {
     if (!mealData?.mealId) return;
-    Alert.alert('Delete Rating', `Remove your ${type} rating for ${formatDate(entry.date)}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteRatingMutation.mutateAsync({
-              mealId: mealData.mealId!,
-              mealEntryId: entry._id,
-              type,
-            });
-            haptics.success();
-          } catch (err) {
-            haptics.error();
-            Alert.alert('Error', getUserFriendlyError(err));
-          }
-        },
+    showConfirm({
+      title: 'Delete Rating',
+      message: `Remove your ${type} rating for ${formatDate(entry.date)}?`,
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteRatingMutation.mutateAsync({
+            mealId: mealData.mealId!,
+            mealEntryId: entry._id,
+            type,
+          });
+          haptics.success();
+        } catch (err) {
+          haptics.error();
+          showAlert('Error', getUserFriendlyError(err), 'danger');
+        }
       },
-    ]);
+    });
   };
 
   if (isLoading) {
@@ -285,7 +284,7 @@ export function MessScreen() {
                 haptics.success();
               } catch (err) {
                 haptics.error();
-                Alert.alert('Rating Failed', getUserFriendlyError(err));
+                showAlert('Rating Failed', getUserFriendlyError(err), 'danger');
               }
             }}
           >

@@ -1,7 +1,6 @@
 import { Formik } from 'formik';
 import React, { useState } from 'react';
 import {
-  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -25,6 +24,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { ConcernSubject, PickedImageFile } from '../../types/models';
 import type { CreateConcernProps } from '../../types/navigation';
+import { showAlert } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { haptics } from '../../utils/haptics';
 import { createConcernSchema } from '../../validation/schemas';
@@ -49,7 +49,7 @@ export function CreateConcernScreen({ componentId, onCreated }: Props) {
 
       if (result.didCancel) return;
       if (result.errorMessage) {
-        Alert.alert('Image Error', result.errorMessage);
+        showAlert('Image Error', result.errorMessage, 'danger');
         return;
       }
 
@@ -62,7 +62,7 @@ export function CreateConcernScreen({ componentId, onCreated }: Props) {
         type: asset.type ?? 'image/jpeg',
       });
     } catch {
-      Alert.alert('Image Error', 'Unable to open photo library.');
+      showAlert('Image Error', 'Unable to open photo library.', 'danger');
     }
   };
 

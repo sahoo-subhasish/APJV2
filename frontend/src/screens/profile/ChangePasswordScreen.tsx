@@ -1,7 +1,6 @@
 import { Formik } from 'formik';
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -18,6 +17,7 @@ import { StudentNavigator } from '../../navigation/StudentNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { ChangePasswordProps } from '../../types/navigation';
+import { showAlert } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { haptics } from '../../utils/haptics';
 import { changePasswordSchema } from '../../validation/schemas';
@@ -52,9 +52,13 @@ export function ChangePasswordScreen({ componentId, role }: Props) {
                 await updateMutation.mutateAsync(values);
                 haptics.success();
                 resetForm();
-                Alert.alert('Success', 'Your password has been updated.', [
-                  { text: 'OK', onPress: () => StudentNavigator.pop(componentId) },
-                ]);
+                showAlert(
+                  'Password Updated',
+                  'Your password has been updated.',
+                  'success',
+                  () => StudentNavigator.pop(componentId),
+                  'Done'
+                );
               } catch (err) {
                 haptics.error();
                 setFormError(getUserFriendlyError(err, 'Failed to update password.'));

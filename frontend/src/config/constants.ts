@@ -47,7 +47,7 @@ export const STORAGE_KEYS = {
   LAST_VIBRATED_NOTIFICATION_ID: '@apj/last_notif_id',
 } as const;
 
-export const VIBRATION_PATTERN_THREE_PULSE = [0, 200, 140, 200, 140, 200] as const;
+export const VIBRATION_PATTERN_THREE_PULSE = [0, 1000] as const;
 
 export const DEVELOPER_CREDIT = {
   name: 'Subhasish Sahoo',

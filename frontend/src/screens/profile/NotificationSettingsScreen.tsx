@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/common/AppButton';
 import { AppCard } from '../../components/common/AppCard';
@@ -8,6 +8,7 @@ import { AppText } from '../../components/common/AppText';
 import { StudentNavigator } from '../../navigation/StudentNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { SPACING } from '../../theme/tokens';
+import { showAlert } from '../../utils/dialog';
 import { syncStudentFCMToken } from '../../utils/notifications';
 import { triggerNotificationVibration } from '../../utils/vibration';
 
@@ -24,11 +25,16 @@ export function NotificationSettingsScreen({ componentId }: Props) {
     try {
       const token = await syncStudentFCMToken();
       if (token) {
-        Alert.alert('Notifications Active', 'Your device is registered for hostel notices and meal alerts.');
+        showAlert(
+          'Notifications Active',
+          'Your device is registered for hostel notices and meal alerts.',
+          'success'
+        );
       } else {
-        Alert.alert(
+        showAlert(
           'Permission Required',
-          'Could not register notifications. Please verify notification permission is enabled in system settings.'
+          'Could not register notifications. Please verify notification permission is enabled in system settings.',
+          'warning'
         );
       }
     } finally {
@@ -59,13 +65,13 @@ export function NotificationSettingsScreen({ componentId }: Props) {
         </AppCard>
 
         <AppCard style={styles.card}>
-          <AppText variant="subtitle">Three-Pulse Vibration</AppText>
+          <AppText variant="subtitle">Notification Vibration</AppText>
           <AppText variant="caption" tone="muted" style={styles.desc}>
-            Incoming alerts trigger three short vibration pulses separated by brief pauses so you never miss meal timings or urgent notices.
+            Incoming alerts trigger a single steady 1-second vibration so you never miss meal timings or urgent notices.
           </AppText>
           <View style={styles.mtMd}>
             <AppButton
-              label="Test 3-Pulse Vibration"
+              label="Test Vibration"
               variant="outline"
               compact
               onPress={() => triggerNotificationVibration(`test-${Date.now()}`)}

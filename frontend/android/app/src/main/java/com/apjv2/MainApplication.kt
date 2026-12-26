@@ -37,7 +37,7 @@ class MainApplication : NavigationApplication() {
       ).apply {
         description = "Alerts for APJ Hall notices and live meal timings"
         enableVibration(true)
-        vibrationPattern = longArrayOf(0L, 200L, 140L, 200L, 140L, 200L)
+        vibrationPattern = longArrayOf(0L, 1000L)
       }
 
       val manager = getSystemService(NotificationManager::class.java)

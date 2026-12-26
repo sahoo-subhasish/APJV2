@@ -1,7 +1,6 @@
 import { Formik } from 'formik';
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +16,7 @@ import { useCreateNotice } from '../../hooks/mutations/useNoticeMutations';
 import { AdminNavigator } from '../../navigation/AdminNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
+import { showAlert } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { haptics } from '../../utils/haptics';
 import { createNoticeSchema } from '../../validation/schemas';
@@ -51,9 +51,13 @@ export function CreateNoticeScreen({ componentId }: Props) {
               try {
                 await createMutation.mutateAsync(values.notice);
                 haptics.success();
-                Alert.alert('Notice Published', 'All residents have been notified.', [
-                  { text: 'OK', onPress: () => AdminNavigator.pop(componentId) },
-                ]);
+                showAlert(
+                  'Notice Published',
+                  'All residents have been notified.',
+                  'success',
+                  () => AdminNavigator.pop(componentId),
+                  'Done'
+                );
               } catch (err) {
                 haptics.error();
                 setFormError(getUserFriendlyError(err, 'Failed to publish notice.'));

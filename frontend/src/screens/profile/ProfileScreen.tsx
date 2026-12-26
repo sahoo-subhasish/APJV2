@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -29,6 +28,7 @@ import { useStudentMe } from '../../hooks/queries/useAuthQueries';
 import { StudentNavigator } from '../../navigation/StudentNavigator';
 import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { getInitials } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
@@ -104,7 +104,7 @@ export function ProfileScreen({ componentId }: ProfileScreenProps) {
       haptics.selection();
     } catch (err) {
       haptics.error();
-      Alert.alert('Update Failed', getUserFriendlyError(err));
+      showAlert('Update Failed', getUserFriendlyError(err), 'danger');
     }
   };
 
@@ -112,21 +112,20 @@ export function ProfileScreen({ componentId }: ProfileScreenProps) {
     try {
       await Linking.openURL(DEVELOPER_CREDIT.linkedinUrl);
     } catch {
-      Alert.alert('Unable to Open Link', 'Could not open LinkedIn profile on this device.');
+      showAlert('Unable to Open Link', 'Could not open LinkedIn profile on this device.', 'danger');
     }
   };
 
   const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: () => {
-          logoutMutation.mutate('student');
-        },
+    showConfirm({
+      title: 'Logout',
+      message: 'Are you sure you want to sign out?',
+      confirmLabel: 'Logout',
+      variant: 'danger',
+      onConfirm: () => {
+        logoutMutation.mutate('student');
       },
-    ]);
+    });
   };
 
   const themeLabel =

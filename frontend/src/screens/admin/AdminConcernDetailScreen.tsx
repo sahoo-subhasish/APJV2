@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import {
-  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -23,6 +22,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { StudentSummary } from '../../types/models';
 import type { AdminConcernDetailProps } from '../../types/navigation';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { formatDate, formatSubjectLabel } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
@@ -55,26 +55,26 @@ export function AdminConcernDetailScreen({
 
   const handleAction = (status: 'resolved' | 'rejected') => {
     if (!concern) return;
-    Alert.alert(
-      status === 'resolved' ? 'Resolve Concern' : 'Reject Concern',
-      `Are you sure you want to mark this concern as ${status}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: status === 'resolved' ? 'Resolve' : 'Reject',
-          style: status === 'rejected' ? 'destructive' : 'default',
-          onPress: async () => {
-            try {
-              await statusMutation.mutateAsync({ concernId: concern._id, status });
-              haptics.success();
-            } catch (err) {
-              haptics.error();
-              Alert.alert('Update Failed', getUserFriendlyError(err));
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: status === 'resolved' ? 'Resolve Concern' : 'Reject Concern',
+      message: `Are you sure you want to mark this concern as ${status}?`,
+      confirmLabel: status === 'resolved' ? 'Resolve' : 'Reject',
+      variant: status === 'rejected' ? 'danger' : 'success',
+      onConfirm: async () => {
+        try {
+          await statusMutation.mutateAsync({ concernId: concern._id, status });
+          haptics.success();
+          showAlert(
+            status === 'resolved' ? 'Concern Resolved' : 'Concern Rejected',
+            `The student has been notified that this concern is ${status}.`,
+            status === 'resolved' ? 'success' : 'danger'
+          );
+        } catch (err) {
+          haptics.error();
+          showAlert('Update Failed', getUserFriendlyError(err), 'danger');
+        }
+      },
+    });
   };
 
   const studentInfo =

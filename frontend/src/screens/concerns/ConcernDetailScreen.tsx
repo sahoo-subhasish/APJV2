@@ -1,7 +1,6 @@
 import { Formik } from 'formik';
 import React, { useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   Pressable,
@@ -36,6 +35,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { StudentSummary } from '../../types/models';
 import type { ConcernDetailProps } from '../../types/navigation';
+import { showAlert, showConfirm } from '../../utils/dialog';
 import { getUserFriendlyError } from '../../utils/errorMessage';
 import { formatDate, formatSubjectLabel } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
@@ -107,57 +107,52 @@ export function ConcernDetailScreen({
       haptics.success();
     } catch (err) {
       haptics.error();
-      Alert.alert('Upload Failed', getUserFriendlyError(err));
+      showAlert('Upload Failed', getUserFriendlyError(err), 'danger');
     }
   };
 
   const handleDelete = () => {
     if (!concern) return;
-    Alert.alert(
-      'Delete Concern',
-      'Are you sure you want to delete this pending concern?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteMutation.mutateAsync(concern._id);
-              haptics.success();
-              await StudentNavigator.pop(componentId);
-            } catch (err) {
-              haptics.error();
-              Alert.alert('Delete Failed', getUserFriendlyError(err));
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: 'Delete Concern',
+      message: 'Are you sure you want to delete this pending concern?',
+      confirmLabel: 'Delete',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteMutation.mutateAsync(concern._id);
+          haptics.success();
+          await StudentNavigator.pop(componentId);
+        } catch (err) {
+          haptics.error();
+          showAlert('Delete Failed', getUserFriendlyError(err), 'danger');
+        }
+      },
+    });
   };
 
   const handleCommitteeStatus = (status: 'resolved' | 'rejected') => {
     if (!concern) return;
-    Alert.alert(
-      status === 'resolved' ? 'Resolve Concern' : 'Reject Concern',
-      `Mark this concern as ${status}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: status === 'resolved' ? 'Resolve' : 'Reject',
-          style: status === 'rejected' ? 'destructive' : 'default',
-          onPress: async () => {
-            try {
-              await statusMutation.mutateAsync({ concernId: concern._id, status });
-              haptics.success();
-            } catch (err) {
-              haptics.error();
-              Alert.alert('Update Failed', getUserFriendlyError(err));
-            }
-          },
-        },
-      ]
-    );
+    showConfirm({
+      title: status === 'resolved' ? 'Resolve Concern' : 'Reject Concern',
+      message: `Mark this concern as ${status}?`,
+      confirmLabel: status === 'resolved' ? 'Resolve' : 'Reject',
+      variant: status === 'rejected' ? 'danger' : 'success',
+      onConfirm: async () => {
+        try {
+          await statusMutation.mutateAsync({ concernId: concern._id, status });
+          haptics.success();
+          showAlert(
+            status === 'resolved' ? 'Concern Resolved' : 'Concern Rejected',
+            `The student has been notified that this concern is ${status}.`,
+            status === 'resolved' ? 'success' : 'danger'
+          );
+        } catch (err) {
+          haptics.error();
+          showAlert('Update Failed', getUserFriendlyError(err), 'danger');
+        }
+      },
+    });
   };
 
   const handleForward = async (wardenId: string, wardenName: string) => {
@@ -166,10 +161,10 @@ export function ConcernDetailScreen({
       await forwardMutation.mutateAsync({ concernId: concern._id, wardenId });
       setForwardModalOpen(false);
       haptics.success();
-      Alert.alert('Forwarded', `Concern forwarded to ${wardenName}.`);
+      showAlert('Forwarded', `Concern forwarded to ${wardenName}.`, 'success');
     } catch (err) {
       haptics.error();
-      Alert.alert('Forward Failed', getUserFriendlyError(err));
+      showAlert('Forward Failed', getUserFriendlyError(err), 'danger');
     }
   };
 
@@ -336,7 +331,7 @@ export function ConcernDetailScreen({
                 haptics.success();
               } catch (err) {
                 haptics.error();
-                Alert.alert('Update Failed', getUserFriendlyError(err));
+                showAlert('Update Failed', getUserFriendlyError(err), 'danger');
               }
             }}
           >
