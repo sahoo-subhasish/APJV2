@@ -72,6 +72,10 @@ const studentSchema = new Schema({
     type: String,
     default: null
   },
+  lastSeenNoticeAt: {
+    type: Date,
+    default: null
+  },
   birthdate: Date
 }, {
   timestamps: true
@@ -85,7 +89,8 @@ studentSchema.methods.generateAccessToken = function () {
     bed: this.bed,
     regNumber: this.regNumber,
     role: this.role,
-    contactNumber: this.contactNumber
+    contactNumber: this.contactNumber,
+    birthdate : this.birthdate
   },
     process.env.ACCESS_TOKEN_SECRET,
     {

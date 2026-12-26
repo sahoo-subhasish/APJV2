@@ -3,6 +3,9 @@ import { ApiError } from "../utils/ApiError.js"
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Admin } from "../models/admin.model.js";
 import jwt from "jsonwebtoken"
+import { Notice } from "../models/notice.model.js";
+import { Concern } from "../models/concern.model.js";
+import { sendMessNotification } from "../utils/sendNotification.js";
 
 const generateAccessTokenAndRefreshToken = async (adminId) => {
     try {
@@ -213,6 +216,94 @@ const getCurrentAdmin = asyncHandler(async (req, res) => {
         )
 })
 
+const addNotice = asyncHandler(async (req, res) => {
+    const { notice } = req.body
+
+    if (!notice?.trim()) {
+        throw new ApiError(400, "Notice can't be empty");
+    }
+
+    const createdNotice = await Notice.create({
+        notice: notice.trim(),
+        adminId: req.admin._id
+    })
+
+    if (!createdNotice) {
+        throw new ApiError(500, "Something went wrong while creating Notice")
+    }
+
+    try {
+        await sendMessNotification(
+            `NOTICE !`,
+            notice.trim(),
+            {type: "notice", noticeId: createdNotice._id}
+        );
+    }catch(err){
+        console.error("Notice notification failed:", err)
+    }
+
+    return res
+        .status(201)
+        .json(
+            new ApiResponse(
+                201,
+                createdNotice,
+                "Notice created Successfully"
+            )
+        )
+})
+
+const deleteNotice = asyncHandler(async (req, res) => {
+    if (!req.notice.adminId.equals(req.admin._id)) {
+        throw new ApiError(403, "Unauthorized Access");
+    }
+
+    await Notice.findByIdAndDelete(req.notice._id)
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "Notice deleted successfully"
+            )
+        )
+
+})
+const getNotice = asyncHandler(async (req, res) => {
+    const notices = await Notice.find({ adminId: req.admin._id }).sort({
+        createdAt: -1
+    })
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                notices,
+                "Notices Fetched Successfully"
+            )
+        )
+})
+
+const getConcerns = asyncHandler(async (req, res) => {
+    const concernIds = req.admin.concerns.map((c) => c.concernId);
+
+    const realConcerns = await Concern.find({
+        _id: { $in: concernIds }
+    }).sort({ createdAt: -1 });
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                realConcerns,
+                "Concerns fetched Successfully"
+            )
+        )
+})
+
 export {
     adminRegister,
     loginAdmin,
@@ -220,4 +311,8 @@ export {
     refreshAccessToken,
     updateAdminPassword,
     getCurrentAdmin,
+    addNotice,
+    deleteNotice,
+    getNotice,
+    getConcerns
 }

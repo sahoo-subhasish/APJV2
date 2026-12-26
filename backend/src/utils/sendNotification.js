@@ -12,8 +12,7 @@ const sendMessNotification = async (title, body, data = {}) => {
         {
             fcmToken: {
                 $ne: null
-            },
-            present: true
+            }
         }
     ).select("fcmToken");
 

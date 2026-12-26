@@ -5,10 +5,6 @@ const noticeSchema = new Schema({
     type: String,
     required: true
   },
-  noticeDate: {
-    type: Date,
-    required: true
-  },
   adminId: {
     type: Schema.Types.ObjectId,
     ref: "Admin",

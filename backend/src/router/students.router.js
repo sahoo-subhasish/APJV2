@@ -15,7 +15,10 @@ import {
     deleteRating,
     getMessBill,
     scanMealQR,
-    saveFCMToken
+    saveFCMToken,
+    getNotices,
+    getUnseenNoticeCount,
+    markNoticesSeen
 } from "../controller/student.controller.js";
 import { createConcern, resolveOrReject } from "../controller/concern.controller.js";
 import { upload } from "../middleware/multer.middleware.js";
@@ -90,5 +93,10 @@ router.route("/meals/bill").get(
     validateJWT,
     getMessBill
 );
+
+// notices
+router.route("/notices").get(validateJWT, getNotices);
+router.route("/notices/unseen-count").get(validateJWT, getUnseenNoticeCount);
+router.route("/notices/seen").patch(validateJWT, markNoticesSeen);
 
 export default router;

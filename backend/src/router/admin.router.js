@@ -5,11 +5,16 @@ import {
     logoutAdmin,
     refreshAccessToken,
     updateAdminPassword,
-    getCurrentAdmin
+    getCurrentAdmin,
+    addNotice,
+    deleteNotice,
+    getNotice,
+    getConcerns
 } from "../controller/admin.controller.js";
 import { resolveOrReject } from "../controller/concern.controller.js";
 import { validateJWT } from "../middleware/adminAuth.middleware.js";
 import { validateBeforeEdit } from "../middleware/concern.middleware.js";
+import { validateNotice } from "../middleware/notice.middleware.js";
 
 const router = Router();
 
@@ -27,5 +32,24 @@ router.route("/concerns/status/:status").patch(
     validateBeforeEdit,
     resolveOrReject
 );
+router.route("/concerns").get(
+    validateJWT,
+    getConcerns
+)
+
+// notices
+router.route("/notice/create").post(
+    validateJWT,
+    addNotice
+)
+router.route("/notice/delete/:noticeId").delete(
+    validateJWT,
+    validateNotice,
+    deleteNotice
+)
+router.route("/notices").get(
+    validateJWT,
+    getNotice
+)
 
 export default router;

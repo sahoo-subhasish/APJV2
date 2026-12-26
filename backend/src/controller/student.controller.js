@@ -11,6 +11,7 @@ import { validateBeforeEdit } from "../middleware/concern.middleware.js";
 import { Meal } from "../models/mess.model.js";
 import { MealQRSession } from "../models/mealQR.model.js";
 import { getTodayInfo, parseTimeToDate } from "../utils/mealTime.js";
+import { Notice } from "../models/notice.model.js";
 
 const generateAccessTokenAndRefreshToken = async (studentId) => {
     try {
@@ -92,7 +93,7 @@ const loginStudent = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true,
-        secure: true
+        // secure: true
     }
 
     return res
@@ -158,7 +159,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 
         const options = {
             httpOnly: true,
-            secure: true
+            // secure: true
         }
 
         return res
@@ -635,6 +636,70 @@ const saveFCMToken = asyncHandler( async(req, res) => {
 })
 
 
+const getNotices = asyncHandler(async (req, res) => {
+    const lastSeen = req.student.lastSeenNoticeAt;
+
+    const notices = await Notice.find()
+        .populate("adminId", "fullName role")
+        .sort({ createdAt: -1 })
+        .lean();
+
+    const noticesWithFlag = notices.map((n) => ({
+        ...n,
+        isNew: !lastSeen || n.createdAt > lastSeen
+    }));
+
+    const unseenCount = noticesWithFlag.filter((n) => n.isNew).length;
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                {
+                    notices: noticesWithFlag,
+                    unseenCount
+                },
+                "Notices fetched successfully"
+            )
+        );
+});
+
+const getUnseenNoticeCount = asyncHandler(async (req, res) => {
+    const lastSeen = req.student.lastSeenNoticeAt;
+    const filter = lastSeen ? { createdAt: { $gt: lastSeen } } : {};
+
+    const unseenCount = await Notice.countDocuments(filter);
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                { unseenCount },
+                "Unseen notice count fetched successfully"
+            )
+        );
+});
+
+const markNoticesSeen = asyncHandler(async (req, res) => {
+    const seenAt = new Date();
+
+    await Student.findByIdAndUpdate(req.student._id, {
+        $set: { lastSeenNoticeAt: seenAt }
+    });
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                { lastSeenNoticeAt: seenAt },
+                "Notices marked as seen"
+            )
+        );
+});
+
 export {
     registerStudent,
     loginStudent,
@@ -651,5 +716,8 @@ export {
     deleteRating,
     getMessBill,
     scanMealQR,
-    saveFCMToken
+    saveFCMToken,
+    getNotices,
+    getUnseenNoticeCount,
+    markNoticesSeen
 };
