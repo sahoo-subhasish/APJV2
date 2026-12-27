@@ -10,7 +10,7 @@ const ANDROID_EMULATOR_HOST = '10.0.2.2';
 const IOS_SIMULATOR_HOST = 'localhost';
 
 // Replace with your PC's Wi-Fi IP (e.g. '192.168.1.42') for physical devices.
-const CUSTOM_DEV_HOST: string | null = '10.53.248.185';
+const CUSTOM_DEV_HOST: string | null = '10.160.167.185';
 
 // Replace when deploying backend over HTTPS.
 const PRODUCTION_API_URL = 'https://api.example.com/api/v1';

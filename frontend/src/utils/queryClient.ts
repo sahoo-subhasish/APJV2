@@ -39,4 +39,12 @@ export const QUERY_KEYS = {
   adminMe: ['admin', 'me'] as const,
   adminConcerns: ['admin', 'concerns'] as const,
   adminNotices: ['admin', 'notices'] as const,
+  adminStudents: ['admin', 'students'] as const,
+  messOverview: (date?: string, type?: string) =>
+    ['admin', 'mess', 'overview', date ?? 'today', type ?? 'all'] as const,
+  messQRCurrent: ['admin', 'mess', 'qr', 'current'] as const,
+  mealFeed: (date?: string, type?: string) =>
+    ['mess', 'feed', date ?? 'today', type ?? 'all'] as const,
+  mealThread: (mealId: string, mealEntryId: string, type: string) =>
+    ['mess', 'thread', mealId, mealEntryId, type] as const,
 } as const;

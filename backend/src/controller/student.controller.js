@@ -9,6 +9,7 @@ import mongoose from "mongoose";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { validateBeforeEdit } from "../middleware/concern.middleware.js";
 import { Meal } from "../models/mess.model.js";
+import { MealReply } from "../models/mealReply.model.js";
 import { MessMenu } from "../models/messmenu.model.js";
 import { MealQRSession } from "../models/mealQR.model.js";
 import { getTodayInfo, getActiveMealSlot, parseTimeToDate } from "../utils/mealTime.js";
@@ -478,14 +479,17 @@ const markPresentOrAbsent = asyncHandler(async (req, res) => {
 })
 
 const mealRating = asyncHandler(async (req, res) => {
-    const { mealEntryId, rating, comment, type } = req.body;
+    const { mealEntryId, comment, type } = req.body;
+    const rawRating = req.body?.rating;
+    const rating = rawRating === undefined || rawRating === null || rawRating === ""
+        ? NaN
+        : Number(rawRating);
 
     if (!["breakfast", "lunch", "dinner"].includes(type)) {
         throw new ApiError(400, "type must be breakfast, lunch or dinner")
     }
 
-
-    if (rating === undefined || rating === null) {
+    if (rawRating === undefined || rawRating === null || rawRating === "") {
         throw new ApiError(400, "Rating is required");
     }
 
@@ -508,10 +512,27 @@ const mealRating = asyncHandler(async (req, res) => {
         throw new ApiError(403, "You can only rate a meal you have taken");
     }
 
+    if (entry[type].rating !== undefined && entry[type].rating !== null) {
+        throw new ApiError(409, "Rating already submitted. Delete it first to post a new rating.");
+    }
+
+    let uploadedImageUrl;
+    if (req.file?.path) {
+        const uploaded = await uploadOnCloudinary(req.file.path);
+        if (!uploaded) {
+            throw new ApiError(500, "Image upload failed");
+        }
+        uploadedImageUrl = uploaded.secure_url || uploaded.url;
+    }
+
     entry[type].rating = rating;
 
     if (comment !== undefined) {
-        entry[type].comment = comment;
+        entry[type].comment = String(comment).trim();
+    }
+
+    if (uploadedImageUrl) {
+        entry[type].image = uploadedImageUrl;
     }
 
     await meal.save();
@@ -548,7 +569,13 @@ const deleteRating = asyncHandler(async (req, res) => {
 
     entry[type].rating = undefined
     entry[type].comment = undefined
+    entry[type].image = undefined
     await meal.save();
+    await MealReply.deleteMany({
+        reviewMealId: meal._id,
+        reviewEntryId: entry._id,
+        mealType: type
+    });
 
     return res
         .status(200)

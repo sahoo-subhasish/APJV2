@@ -108,6 +108,7 @@ router.route("/meals/scan").post(
 );
 router.route("/meals/rating").patch(
     validateJWT,
+    upload.single("ratingImage"),
     validateMeal,
     mealRating
 );

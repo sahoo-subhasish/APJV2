@@ -287,6 +287,8 @@ export function LoginScreen() {
                   });
                   haptics.success();
                   await setAdminRoot();
+                  startNotificationListeners();
+                  syncStudentFCMToken().catch(() => undefined);
                 }
               } catch (error) {
                 haptics.error();

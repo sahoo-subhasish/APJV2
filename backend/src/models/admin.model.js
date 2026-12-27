@@ -20,6 +20,10 @@ const adminSchema = new Schema({
   refreshToken: {
     type: String,
   },
+  fcmToken: {
+    type: String,
+    default: null
+  },
   contactNumber: {
     type: String,
     required: true,

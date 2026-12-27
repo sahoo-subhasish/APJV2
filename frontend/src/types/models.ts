@@ -124,6 +124,114 @@ export interface MealSlotState {
   taken: boolean;
   rating?: number;
   comment?: string;
+  image?: string;
+}
+
+export type MealRoleTag =
+  | 'mess-admin'
+  | 'mess-committee'
+  | 'general-secretary'
+  | 'warden'
+  | null;
+
+export interface MealFeedAuthor {
+  _id: string | null;
+  fullName: string;
+  handle: string;
+  roomNumber?: string;
+  branch?: string;
+  roleTag: MealRoleTag;
+}
+
+export interface MealReviewPostItem {
+  id: string;
+  mealId: string;
+  mealEntryId: string;
+  type: MealType;
+  date: string;
+  dateKey: string;
+  rating: number;
+  comment: string;
+  image: string;
+  replyCount: number;
+  canDelete: boolean;
+  author: MealFeedAuthor;
+}
+
+export interface MealFeedPayload {
+  dateKey: string;
+  mealType: 'all' | MealType;
+  totalReviews: number;
+  averageRating: number | null;
+  reviews: MealReviewPostItem[];
+}
+
+export interface MealReplyItem {
+  _id: string;
+  parentReplyId: string | null;
+  replyingToName: string | null;
+  body: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  canDelete: boolean;
+  author: MealFeedAuthor;
+}
+
+export interface MealThreadPayload {
+  review: MealReviewPostItem;
+  replies: MealReplyItem[];
+}
+
+export interface MessMealRatingItem {
+  id: string;
+  mealId: string;
+  mealEntryId: string;
+  type: MealType;
+  date: string;
+  dateKey: string;
+  rating: number;
+  comment: string;
+  image: string;
+  replyCount: number;
+  student: {
+    _id?: string | null;
+    fullName: string;
+    regNumber: string;
+    roomNumber: string;
+    bed?: string;
+    branch?: string;
+  };
+}
+
+export interface MessScheduleSlot {
+  startTime: string;
+  endTime: string;
+}
+
+export interface MessOverviewPayload {
+  dateKey: string;
+  today: DayOfWeek;
+  activeMeal: ActiveMealInfo | null;
+  schedule: Record<MealType, MessScheduleSlot> | null;
+  counts: {
+    breakfast: number;
+    lunch: number;
+    dinner: number;
+    totalUniqueStudents: number;
+  };
+  averageRatings: Record<MealType, number | null>;
+  ratings: MessMealRatingItem[];
+}
+
+export interface MessQRPayload {
+  type: MealType;
+  dateKey: string;
+  startsAt: string;
+  expiresAt: string;
+  lastRegeneratedAt: string | null;
+  nextRegenerateAt: string | null;
+  qrImage: string;
 }
 
 export interface MealEntry {

@@ -23,7 +23,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { MealScanPayload } from '../../types/models';
 import { getUserFriendlyError } from '../../utils/errorMessage';
-import { formatDate, formatMealTypeLabel, formatTime24To12 } from '../../utils/formatters';
+import { formatDate, formatMealTypeLabel } from '../../utils/formatters';
 import { haptics } from '../../utils/haptics';
 
 type ScanState =
@@ -99,10 +99,6 @@ export function QRScannerScreen({ isFocused }: QRScannerScreenProps) {
   const boxY = (stageSize.height - boxSize) / 2;
 
   const activeMeal = menuQuery.data?.activeMeal;
-  const activeMealSlot =
-    activeMeal && menuQuery.data?.todayMenu
-      ? menuQuery.data.todayMenu[activeMeal.type]
-      : null;
 
   useEffect(() => {
     if (!hasPermission && isFocused) {
@@ -265,25 +261,13 @@ export function QRScannerScreen({ isFocused }: QRScannerScreenProps) {
           Scan Mess QR
         </AppText>
 
-        {activeMeal ? (
-          <View style={styles.statusPillLive}>
-            <View style={styles.livePulseDot} />
-            <AppText variant="small" style={styles.statusPillText}>
-              {formatMealTypeLabel(activeMeal.type)} Live
-              {activeMealSlot
-                ? ` · ${formatTime24To12(activeMealSlot.startTime)} – ${formatTime24To12(
-                    activeMealSlot.endTime
-                  )}`
-                : ''}
-            </AppText>
-          </View>
-        ) : (
+        {!activeMeal ? (
           <View style={styles.statusPillIdle}>
             <AppText variant="small" style={styles.statusPillText}>
               No meal window active right now
             </AppText>
           </View>
-        )}
+        ) : null}
       </View>
 
       {/* Bottom Floating Hint */}
@@ -382,15 +366,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     textAlign: 'center',
   },
-  statusPillLive: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: 'rgba(14, 122, 67, 0.88)',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-  },
   statusPillIdle: {
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
     borderWidth: 1,
@@ -398,12 +373,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: RADIUS.pill,
-  },
-  livePulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#4ADE80',
   },
   statusPillText: {
     color: '#FFFFFF',

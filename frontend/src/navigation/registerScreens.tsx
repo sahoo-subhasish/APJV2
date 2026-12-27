@@ -3,7 +3,11 @@ import { withAppProviders } from '../components/navigation/ScreenWrapper';
 import { AdminConcernDetailScreen } from '../screens/admin/AdminConcernDetailScreen';
 import { AdminDashboardScreen } from '../screens/admin/AdminDashboardScreen';
 import { AdminProfileScreen } from '../screens/admin/AdminProfileScreen';
+import { AdminStudentDetailScreen } from '../screens/admin/AdminStudentDetailScreen';
 import { CreateNoticeScreen } from '../screens/admin/CreateNoticeScreen';
+import { MessQRScreen } from '../screens/admin/MessQRScreen';
+import { CreateMealReviewScreen } from '../screens/mess/CreateMealReviewScreen';
+import { MealThreadScreen } from '../screens/mess/MealThreadScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ConcernDetailScreen } from '../screens/concerns/ConcernDetailScreen';
 import { CreateConcernScreen } from '../screens/concerns/CreateConcernScreen';
@@ -51,4 +55,12 @@ export function registerScreens(): void {
     withAppProviders(CreateNoticeScreen)
   );
   Navigation.registerComponent(SCREENS.ADMIN_PROFILE, () => withAppProviders(AdminProfileScreen));
+  Navigation.registerComponent(SCREENS.ADMIN_STUDENT_DETAIL, () =>
+    withAppProviders(AdminStudentDetailScreen)
+  );
+  Navigation.registerComponent(SCREENS.ADMIN_MESS_QR, () => withAppProviders(MessQRScreen));
+  Navigation.registerComponent(SCREENS.MESS_THREAD, () => withAppProviders(MealThreadScreen));
+  Navigation.registerComponent(SCREENS.STUDENT_CREATE_MEAL_REVIEW, () =>
+    withAppProviders(CreateMealReviewScreen)
+  );
 }

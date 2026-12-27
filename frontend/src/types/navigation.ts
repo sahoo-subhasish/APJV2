@@ -20,10 +20,30 @@ export interface AdminConcernDetailProps {
   initialConcern?: Concern;
 }
 
+export interface AdminStudentDetailProps {
+  student: import('./models').Student;
+}
+
 export interface StudentShellProps {
   initialTab?: StudentTabKey;
 }
 
 export interface ChangePasswordProps {
   role: 'student' | 'admin';
+}
+
+export interface MealThreadProps {
+  mealId: string;
+  mealEntryId: string;
+  type: import('./models').MealType;
+  initialReview?: import('./models').MealReviewPostItem;
+  highlightReplyId?: string;
+}
+
+export interface CreateMealReviewProps {
+  mealId: string;
+  mealEntryId: string;
+  type: import('./models').MealType;
+  date: string;
+  onSubmitted?: () => void;
 }

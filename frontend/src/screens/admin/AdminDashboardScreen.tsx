@@ -4,24 +4,35 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConcernCard } from '../../components/cards/ConcernCard';
 import { NoticeCard } from '../../components/cards/NoticeCard';
+import { StudentListCard } from '../../components/cards/StudentListCard';
 import { AppButton } from '../../components/common/AppButton';
 import { AppText } from '../../components/common/AppText';
 import { EmptyState } from '../../components/common/EmptyState';
-import { BellIcon, ConcernIcon, PlusIcon } from '../../components/common/Icons';
+import {
+  BellIcon,
+  ConcernIcon,
+  PlusIcon,
+  SearchIcon,
+  UserIcon,
+} from '../../components/common/Icons';
 import { PullToRefresh } from '../../components/common/PullToRefresh';
 import { SegmentedControl } from '../../components/common/SegmentedControl';
 import { CardListSkeleton } from '../../components/skeletons/ScreenSkeletons';
 import { useDeleteNotice } from '../../hooks/mutations/useNoticeMutations';
+import { useAdminStudents } from '../../hooks/queries/useAdminStudentQueries';
 import { useAdminMe } from '../../hooks/queries/useAuthQueries';
 import { useAdminConcerns } from '../../hooks/queries/useConcernQueries';
 import { useAdminNotices } from '../../hooks/queries/useNoticeQueries';
 import { AdminNavigator } from '../../navigation/AdminNavigator';
+import { authStore } from '../../store/authStore';
 import { useTheme } from '../../theme/ThemeContext';
+import { MessAdminDashboardScreen } from './MessAdminDashboardScreen';
 import { RADIUS, SPACING } from '../../theme/tokens';
 import type { ConcernStatus } from '../../types/models';
 import { showAlert, showConfirm } from '../../utils/dialog';
@@ -33,8 +44,9 @@ interface Props {
   componentId: string;
 }
 
-type AdminTab = 'concerns' | 'notices';
+type AdminTab = 'concerns' | 'notices' | 'students';
 type AdminStatusFilter = 'all' | Extract<ConcernStatus, 'forwarded' | 'resolved' | 'rejected'>;
+type StudentFilter = 'all' | 'present' | 'absent' | 'committee';
 
 const STATUS_FILTERS: ReadonlyArray<{ label: string; value: AdminStatusFilter }> = [
   { label: 'All', value: 'all' },
@@ -43,19 +55,51 @@ const STATUS_FILTERS: ReadonlyArray<{ label: string; value: AdminStatusFilter }>
   { label: 'Rejected', value: 'rejected' },
 ];
 
+const STUDENT_FILTERS: ReadonlyArray<{ label: string; value: StudentFilter }> = [
+  { label: 'All', value: 'all' },
+  { label: 'Present', value: 'present' },
+  { label: 'Absent', value: 'absent' },
+  { label: 'Committee', value: 'committee' },
+];
+
 export function AdminDashboardScreen({ componentId }: Props) {
+  const { palette } = useTheme();
+  const adminMe = useAdminMe(true);
+  const admin = adminMe.data ?? authStore.getAdmin();
+
+  if (adminMe.isLoading && !admin) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: palette.background }]} edges={['top']}>
+        <CardListSkeleton count={4} />
+      </SafeAreaView>
+    );
+  }
+
+  if (admin?.role === 'mess') {
+    return <MessAdminDashboardScreen componentId={componentId} />;
+  }
+
+  return <WardenDashboardContent componentId={componentId} />;
+}
+
+function WardenDashboardContent({ componentId }: Props) {
   const { palette } = useTheme();
   const [tab, setTab] = useState<AdminTab>('concerns');
   const [statusFilter, setStatusFilter] = useState<AdminStatusFilter>('all');
+  const [studentFilter, setStudentFilter] = useState<StudentFilter>('all');
+  const [studentSearch, setStudentSearch] = useState('');
 
   const adminMe = useAdminMe(true);
   const concernsQuery = useAdminConcerns();
   const noticesQuery = useAdminNotices();
+  const studentsQuery = useAdminStudents(true);
   const deleteNotice = useDeleteNotice();
 
-  const admin = adminMe.data;
+  const admin = adminMe.data ?? authStore.getAdmin();
+
   const allConcerns = concernsQuery.data ?? [];
   const notices = noticesQuery.data ?? [];
+  const allStudents = studentsQuery.data ?? [];
 
   const stats = useMemo(() => {
     let forwarded = 0;
@@ -64,8 +108,36 @@ export function AdminDashboardScreen({ componentId }: Props) {
       if (c.status === 'forwarded') forwarded += 1;
       else if (c.status === 'resolved') resolved += 1;
     }
-    return { forwarded, resolved, notices: notices.length };
-  }, [allConcerns, notices.length]);
+    return {
+      forwarded,
+      resolved,
+      notices: notices.length,
+      students: allStudents.length,
+    };
+  }, [allConcerns, notices.length, allStudents.length]);
+
+  const filteredStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    return allStudents.filter((s) => {
+      if (studentFilter === 'present' && !s.present) return false;
+      if (studentFilter === 'absent' && s.present) return false;
+      if (
+        studentFilter === 'committee' &&
+        s.role !== 'committee-member' &&
+        s.role !== 'general-secretary'
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        s.fullName?.toLowerCase().includes(q) ||
+        s.regNumber?.toLowerCase().includes(q) ||
+        s.roomNumber?.toLowerCase().includes(q) ||
+        s.branch?.toLowerCase().includes(q) ||
+        s.contactNumber?.toLowerCase().includes(q)
+      );
+    });
+  }, [allStudents, studentFilter, studentSearch]);
 
   const filteredConcerns = useMemo(
     () =>
@@ -172,14 +244,27 @@ export function AdminDashboardScreen({ componentId }: Props) {
             Notices
           </AppText>
         </Pressable>
+
+        <View style={[styles.statDivider, { backgroundColor: palette.border }]} />
+
+        <Pressable
+          style={styles.statItem}
+          onPress={() => setTab('students')}
+        >
+          <AppText variant="title">{stats.students}</AppText>
+          <AppText variant="small" tone="muted">
+            Students
+          </AppText>
+        </Pressable>
       </View>
 
-      {/* Segmented Toggle: CONCERN | NOTICE */}
+      {/* Segmented Toggle: CONCERNS | NOTICES | STUDENTS */}
       <View style={styles.toggleWrap}>
         <SegmentedControl<AdminTab>
           options={[
             { label: 'CONCERNS', value: 'concerns', badgeCount: stats.forwarded },
             { label: 'NOTICES', value: 'notices' },
+            { label: 'STUDENTS', value: 'students' },
           ]}
           value={tab}
           onChange={setTab}
@@ -283,7 +368,7 @@ export function AdminDashboardScreen({ componentId }: Props) {
             </PullToRefresh>
           )}
         </View>
-      ) : (
+      ) : tab === 'notices' ? (
         <View style={styles.flex}>
           {/* Prominent Create a Notice button */}
           <View style={styles.createBtnWrap}>
@@ -329,6 +414,124 @@ export function AdminDashboardScreen({ componentId }: Props) {
                       icon={<BellIcon size={32} color={palette.textMuted} />}
                       title="No notices published yet"
                       description="Tap Create a Notice above to broadcast an update to all residents."
+                    />
+                  }
+                />
+              )}
+            </PullToRefresh>
+          )}
+        </View>
+      ) : (
+        <View style={styles.flex}>
+          {/* Search Bar */}
+          <View style={styles.searchWrap}>
+            <View
+              style={[
+                styles.searchBar,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <SearchIcon size={16} color={palette.textMuted} />
+              <TextInput
+                value={studentSearch}
+                onChangeText={setStudentSearch}
+                placeholder="Search name, reg no, room, branch..."
+                placeholderTextColor={palette.textMuted}
+                style={[styles.searchInput, { color: palette.text }]}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {studentSearch ? (
+                <Pressable onPress={() => setStudentSearch('')} hitSlop={8}>
+                  <AppText variant="small" tone="muted">
+                    Clear
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+
+          {/* Filter Chips */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filterScroll}
+            contentContainerStyle={styles.filterContent}
+          >
+            {STUDENT_FILTERS.map((chip) => {
+              const active = studentFilter === chip.value;
+              return (
+                <Pressable
+                  key={chip.value}
+                  onPress={() => {
+                    if (!active) {
+                      haptics.selection();
+                      setStudentFilter(chip.value);
+                    }
+                  }}
+                  style={[
+                    styles.filterChip,
+                    {
+                      backgroundColor: active ? palette.primary : palette.card,
+                      borderColor: active ? palette.primary : palette.border,
+                    },
+                  ]}
+                >
+                  <AppText
+                    variant="small"
+                    style={{
+                      color: active ? palette.primaryText : palette.textSecondary,
+                      fontWeight: active ? '700' : '500',
+                    }}
+                  >
+                    {chip.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {studentsQuery.isLoading ? (
+            <CardListSkeleton count={5} />
+          ) : studentsQuery.isError ? (
+            <EmptyState
+              title="Could not load students"
+              description={getUserFriendlyError(studentsQuery.error)}
+              actionLabel="Retry"
+              onAction={() => studentsQuery.refetch()}
+            />
+          ) : (
+            <PullToRefresh
+              refreshing={studentsQuery.isRefetching && !studentsQuery.isLoading}
+              onRefresh={() => {
+                studentsQuery.refetch();
+              }}
+            >
+              {(scrollProps) => (
+                <FlatList
+                  data={filteredStudents}
+                  keyExtractor={(item) => item._id}
+                  contentContainerStyle={styles.listContent}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  {...scrollProps}
+                  renderItem={({ item }) => (
+                    <StudentListCard
+                      student={item}
+                      onPress={() =>
+                        AdminNavigator.openStudentDetail(componentId, { student: item })
+                      }
+                    />
+                  )}
+                  ListEmptyComponent={
+                    <EmptyState
+                      icon={<UserIcon size={32} color={palette.textMuted} />}
+                      title="No students found"
+                      description={
+                        studentSearch.trim()
+                          ? 'Try a different name, registration number, or room.'
+                          : 'No students match the selected filter.'
+                      }
                     />
                   }
                 />
@@ -409,6 +612,24 @@ const styles = StyleSheet.create({
   createBtnWrap: {
     paddingHorizontal: SPACING.lg,
     marginBottom: SPACING.md,
+  },
+  searchWrap: {
+    paddingHorizontal: SPACING.lg,
+    marginBottom: SPACING.sm + 2,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    height: 42,
+    gap: SPACING.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    paddingVertical: 0,
   },
   listContent: {
     paddingHorizontal: SPACING.lg,

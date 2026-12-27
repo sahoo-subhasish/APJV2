@@ -4,6 +4,8 @@ import type {
   ChangePasswordProps,
   ConcernDetailProps,
   CreateConcernProps,
+  CreateMealReviewProps,
+  MealThreadProps,
   NoticeDetailProps,
   StudentShellProps,
 } from '../types/navigation';
@@ -71,6 +73,16 @@ export const StudentNavigator = {
   openAdminContacts(componentId: string) {
     return Navigation.push(componentId, {
       component: { name: SCREENS.PROFILE_ADMIN_CONTACTS },
+    });
+  },
+  openMealThread(componentId: string, passProps: MealThreadProps) {
+    return Navigation.push(componentId, {
+      component: { name: SCREENS.MESS_THREAD, passProps },
+    });
+  },
+  openCreateMealReview(componentId: string, passProps: CreateMealReviewProps) {
+    return Navigation.push(componentId, {
+      component: { name: SCREENS.STUDENT_CREATE_MEAL_REVIEW, passProps },
     });
   },
   pop(componentId: string) {

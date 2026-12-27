@@ -8,6 +8,10 @@ export interface NotificationRouteData {
   noticeId?: string;
   concernId?: string;
   dateKey?: string;
+  mealId?: string;
+  mealEntryId?: string;
+  mealType?: 'breakfast' | 'lunch' | 'dinner';
+  replyId?: string;
 }
 
 /**
@@ -21,9 +25,38 @@ export async function handleNotificationNavigation(
   data?: NotificationRouteData
 ): Promise<void> {
   if (!data?.type) return;
-  if (authStore.getRole() !== 'student') return;
+  const role = authStore.getRole();
+  if (role !== 'student' && role !== 'admin') return;
 
   const type = data.type.toLowerCase();
+
+  if (type === 'meal_reply') {
+    const targetStack = role === 'admin' ? STACKS.ADMIN : STACKS.STUDENT;
+    try {
+      if (data.mealId && data.mealEntryId && data.mealType) {
+        await Navigation.push(targetStack, {
+          component: {
+            name: SCREENS.MESS_THREAD,
+            passProps: {
+              mealId: data.mealId,
+              mealEntryId: data.mealEntryId,
+              type: data.mealType,
+              ...(data.replyId ? { highlightReplyId: data.replyId } : {}),
+            },
+          },
+        });
+      } else if (role === 'student') {
+        await setStudentRoot('mess');
+      }
+    } catch {
+      if (role === 'student') {
+        await setStudentRoot('mess');
+      }
+    }
+    return;
+  }
+
+  if (role !== 'student') return;
 
   if (type === 'notice') {
     try {

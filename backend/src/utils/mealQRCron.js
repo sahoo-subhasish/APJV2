@@ -31,9 +31,21 @@ const syncMealQRState = async () => {
   });
 
   if (created) {
+    const label = activeSlot.type.charAt(0).toUpperCase() + activeSlot.type.slice(1);
+    const endFormatted = activeSlot.expiresAt.toLocaleTimeString("en-IN", {
+      timeZone: HOSTEL_TIMEZONE,
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true
+    });
+    const dishPreview = (menu[activeSlot.type]?.items || []).slice(0, 4).join(", ");
+    const body = dishPreview
+      ? `Serving until ${endFormatted} · ${dishPreview}. Scan the QR in the Mess tab.`
+      : `Serving until ${endFormatted}. Scan the QR in the Mess tab to mark your meal.`;
+
     await sendMessNotification(
-      `${activeSlot.type} is Live!`,
-      "Let's Goooo!",
+      `${label} is Live!`,
+      body,
       { type: activeSlot.type, dateKey }
     );
   }

@@ -25,4 +25,18 @@ const validateJWT = asyncHandler( async(req, res, next) => {
     }
 })
 
-export {validateJWT};
+const requireWardenRole = asyncHandler(async (req, _res, next) => {
+    if (req.admin?.role !== "warden") {
+        throw new ApiError(403, "Only wardens can access this resource");
+    }
+    next();
+});
+
+const requireMessRole = asyncHandler(async (req, _res, next) => {
+    if (req.admin?.role !== "mess") {
+        throw new ApiError(403, "Only mess admins can access this resource");
+    }
+    next();
+});
+
+export { validateJWT, requireWardenRole, requireMessRole };

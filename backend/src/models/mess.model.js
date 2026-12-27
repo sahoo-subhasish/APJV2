@@ -16,6 +16,10 @@ const mealItemSchema = new Schema(
     comment: {
       type: String,
       trim: true
+    },
+    image: {
+      type: String,
+      trim: true
     }
   },
   { _id: false }

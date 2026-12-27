@@ -14,6 +14,10 @@ export const SCREENS = {
   ADMIN_CONCERN_DETAIL: 'apj.admin.ConcernDetail',
   ADMIN_CREATE_NOTICE: 'apj.admin.CreateNotice',
   ADMIN_PROFILE: 'apj.admin.Profile',
+  ADMIN_STUDENT_DETAIL: 'apj.admin.StudentDetail',
+  ADMIN_MESS_QR: 'apj.admin.MessQR',
+  MESS_THREAD: 'apj.mess.Thread',
+  STUDENT_CREATE_MEAL_REVIEW: 'apj.student.CreateMealReview',
 } as const;
 
 export const STACKS = {

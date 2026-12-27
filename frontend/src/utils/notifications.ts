@@ -9,8 +9,9 @@ import {
   requestPermission,
   type RemoteMessage,
 } from '@react-native-firebase/messaging';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { DeviceEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 import { handleNotificationNavigation, type NotificationRouteData } from '../navigation/deepLink';
+import { adminService } from '../services/admin/adminService';
 import { studentService } from '../services/students/studentService';
 import { authStore } from '../store/authStore';
 import { QUERY_KEYS, queryClient } from '../utils/queryClient';
@@ -50,7 +51,8 @@ export async function requestNotificationPermission(): Promise<boolean> {
 }
 
 export async function syncStudentFCMToken(): Promise<string | null> {
-  if (authStore.getRole() !== 'student') return null;
+  const role = authStore.getRole();
+  if (role !== 'student' && role !== 'admin') return null;
 
   try {
     const allowed = await requestNotificationPermission();
@@ -59,13 +61,46 @@ export async function syncStudentFCMToken(): Promise<string | null> {
     const messagingInstance = getMessaging();
     const token = await getToken(messagingInstance);
     if (token) {
-      await studentService.saveFCMToken(token);
+      if (role === 'admin') {
+        await adminService.saveFCMToken(token);
+      } else {
+        await studentService.saveFCMToken(token);
+      }
       return token;
     }
   } catch {
     // Gracefully fail when Firebase native config or Play Services are unavailable.
   }
   return null;
+}
+
+function displayLocalNotification(
+  title: string,
+  body: string,
+  tag: string,
+  data?: Record<string, unknown>
+): boolean {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const mod = NativeModules.LocalNotificationModule as
+      | {
+          showNotification?: (
+            t: string,
+            b: string,
+            id?: string,
+            dataJson?: string
+          ) => void;
+        }
+      | undefined;
+    if (typeof mod?.showNotification === 'function') {
+      const dataJson = data ? JSON.stringify(data) : undefined;
+      mod.showNotification(title, body, tag, dataJson);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export function startNotificationListeners(): void {
@@ -77,7 +112,24 @@ export function startNotificationListeners(): void {
 
     const unsubForeground = onMessage(messagingInstance, async (remoteMessage) => {
       const key = getNotificationKey(remoteMessage);
-      triggerNotificationVibration(key);
+      const title =
+        remoteMessage.notification?.title ??
+        (typeof remoteMessage.data?.title === 'string' ? remoteMessage.data.title : 'APJ Hall Alert');
+      const body =
+        remoteMessage.notification?.body ??
+        (typeof remoteMessage.data?.body === 'string' ? remoteMessage.data.body : '');
+      const shownNatively =
+        title || body
+          ? displayLocalNotification(
+              title,
+              body,
+              key,
+              remoteMessage.data as Record<string, unknown> | undefined
+            )
+          : false;
+      if (!shownNatively) {
+        triggerNotificationVibration(key);
+      }
 
       const type = String(remoteMessage.data?.type ?? '').toLowerCase();
       if (type === 'notice') {
@@ -85,6 +137,10 @@ export function startNotificationListeners(): void {
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.unseenNoticeCount });
       } else if (type === 'concern') {
         queryClient.invalidateQueries({ queryKey: ['student', 'concerns'] });
+      } else if (type === 'meal_reply') {
+        queryClient.invalidateQueries({ queryKey: ['mess', 'thread'] });
+        queryClient.invalidateQueries({ queryKey: ['mess', 'feed'] });
+        queryClient.invalidateQueries({ queryKey: ['admin', 'mess', 'overview'] });
       }
     });
 
@@ -95,14 +151,41 @@ export function startNotificationListeners(): void {
     });
 
     const unsubRefresh = onTokenRefresh(messagingInstance, async (newToken) => {
-      if (authStore.getRole() === 'student' && newToken) {
-        try {
+      const role = authStore.getRole();
+      if (!newToken) return;
+      try {
+        if (role === 'student') {
           await studentService.saveFCMToken(newToken);
-        } catch {
-          // Will retry on next app open.
+        } else if (role === 'admin') {
+          await adminService.saveFCMToken(newToken);
         }
+      } catch {
+        // Will retry on next app open.
       }
     });
+
+    const subLocalOpened = DeviceEventEmitter.addListener(
+      'apjNotificationOpened',
+      (dataJson: string) => {
+        try {
+          const parsed = JSON.parse(dataJson) as NotificationRouteData;
+          handleNotificationNavigation(parsed);
+        } catch {
+          // Ignore malformed payload.
+        }
+      }
+    );
+
+    const localMod = NativeModules.LocalNotificationModule as
+      | { consumePendingNotificationData?: () => Promise<string | null> }
+      | undefined;
+    localMod?.consumePendingNotificationData?.()
+      .then((dataJson) => {
+        if (!dataJson) return;
+        const parsed = JSON.parse(dataJson) as NotificationRouteData;
+        handleNotificationNavigation(parsed);
+      })
+      .catch(() => undefined);
 
     getInitialNotification(messagingInstance)
       .then((initialMessage) => {
@@ -112,7 +195,12 @@ export function startNotificationListeners(): void {
       })
       .catch(() => undefined);
 
-    cleanupFns = [unsubForeground, unsubOpened, unsubRefresh];
+    cleanupFns = [
+      unsubForeground,
+      unsubOpened,
+      unsubRefresh,
+      () => subLocalOpened.remove(),
+    ];
   } catch {
     listenersStarted = false;
   }

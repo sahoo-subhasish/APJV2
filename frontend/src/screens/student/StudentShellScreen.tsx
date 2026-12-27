@@ -170,7 +170,7 @@ export function StudentShellScreen({ componentId, initialTab = 'home' }: Props) 
             <MemoConcerns componentId={componentId} />
           </View>
           <View style={{ width, flex: 1 }}>
-            <MemoMess />
+            <MemoMess componentId={componentId} />
           </View>
           <View style={{ width, flex: 1 }}>
             <MemoProfile componentId={componentId} />

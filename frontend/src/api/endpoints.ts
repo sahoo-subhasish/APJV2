@@ -32,10 +32,21 @@ export const API_ENDPOINTS = {
     refreshToken: '/admin/refresh-token',
     updatePassword: '/admin/update-password',
     me: '/admin/me',
+    fcmToken: '/admin/fcm-token',
     concerns: '/admin/concerns',
     concernStatus: (status: 'resolved' | 'rejected') => `/admin/concerns/status/${status}`,
     notices: '/admin/notices',
     createNotice: '/admin/notice/create',
     deleteNotice: (noticeId: string) => `/admin/notice/delete/${noticeId}`,
+    students: '/admin/students',
+    messOverview: '/admin/mess/overview',
+    messQRCurrent: '/admin/mess/qr/current',
+    messQRRegenerate: '/admin/mess/qr/regenerate',
+  },
+  messFeed: {
+    feed: '/mess/feed',
+    replies: (mealId: string, mealEntryId: string, type: 'breakfast' | 'lunch' | 'dinner') =>
+      `/mess/feed/${mealId}/${mealEntryId}/${type}/replies`,
+    deleteReply: (replyId: string) => `/mess/feed/replies/${replyId}`,
   },
 } as const;

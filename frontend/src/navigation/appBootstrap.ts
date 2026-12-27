@@ -46,5 +46,7 @@ export function initializeApp(): void {
     }
 
     await setAdminRoot();
+    startNotificationListeners();
+    syncStudentFCMToken().catch(() => undefined);
   });
 }

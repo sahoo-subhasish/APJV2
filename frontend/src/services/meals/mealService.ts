@@ -1,5 +1,6 @@
 import { apiClient } from '../../api/axiosInstance';
 import { API_ENDPOINTS } from '../../api/endpoints';
+import { ENV } from '../../config/env';
 import type { ApiResponse } from '../../types/api';
 import type {
   MealScanPayload,
@@ -7,6 +8,7 @@ import type {
   MealType,
   MessBillPayload,
   MessMenuPayload,
+  PickedImageFile,
   StudentMealsPayload,
 } from '../../types/models';
 
@@ -16,6 +18,7 @@ export interface RateMealInput {
   type: MealType;
   rating: number;
   comment?: string;
+  image?: PickedImageFile | null;
 }
 
 export interface DeleteMealRatingInput {
@@ -56,14 +59,28 @@ export const mealService = {
   },
 
   async rateMeal(input: RateMealInput): Promise<MealSlotState> {
+    const formData = new FormData();
+    formData.append('mealId', input.mealId);
+    formData.append('mealEntryId', input.mealEntryId);
+    formData.append('type', input.type);
+    formData.append('rating', String(input.rating));
+    if (input.comment !== undefined) {
+      formData.append('comment', input.comment.trim());
+    }
+    if (input.image) {
+      formData.append('ratingImage', {
+        uri: input.image.uri,
+        name: input.image.name,
+        type: input.image.type,
+      } as unknown as Blob);
+    }
+
     const res = await apiClient.patch<ApiResponse<MealSlotState>>(
       API_ENDPOINTS.student.mealRating,
+      formData,
       {
-        mealId: input.mealId,
-        mealEntryId: input.mealEntryId,
-        type: input.type,
-        rating: input.rating,
-        comment: input.comment?.trim(),
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: ENV.UPLOAD_TIMEOUT_MS,
       }
     );
     return res.data.data;

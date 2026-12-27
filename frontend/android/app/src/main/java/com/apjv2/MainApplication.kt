@@ -13,7 +13,9 @@ class MainApplication : NavigationApplication() {
   override val reactHost: ReactHost by lazy {
     getDefaultReactHost(
       context = applicationContext,
-      packageList = PackageList(this).packages,
+      packageList = PackageList(this).packages.apply {
+        add(LocalNotificationPackage())
+      },
     )
   }
 

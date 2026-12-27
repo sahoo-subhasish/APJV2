@@ -1,5 +1,10 @@
 import { Navigation } from 'react-native-navigation';
-import type { AdminConcernDetailProps, ChangePasswordProps } from '../types/navigation';
+import type {
+  AdminConcernDetailProps,
+  AdminStudentDetailProps,
+  ChangePasswordProps,
+  MealThreadProps,
+} from '../types/navigation';
 import { SCREENS, STACKS } from './screenNames';
 
 export function setAdminRoot(): Promise<string> {
@@ -33,6 +38,21 @@ export const AdminNavigator = {
   openProfile(componentId: string) {
     return Navigation.push(componentId, {
       component: { name: SCREENS.ADMIN_PROFILE },
+    });
+  },
+  openStudentDetail(componentId: string, passProps: AdminStudentDetailProps) {
+    return Navigation.push(componentId, {
+      component: { name: SCREENS.ADMIN_STUDENT_DETAIL, passProps },
+    });
+  },
+  openMessQR(componentId: string) {
+    return Navigation.push(componentId, {
+      component: { name: SCREENS.ADMIN_MESS_QR },
+    });
+  },
+  openMealThread(componentId: string, passProps: MealThreadProps) {
+    return Navigation.push(componentId, {
+      component: { name: SCREENS.MESS_THREAD, passProps },
     });
   },
   openThemeSettings(componentId: string) {
